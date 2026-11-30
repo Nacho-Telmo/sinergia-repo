@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Name=Sinergia ZRAM Manager
+GenericName=Gestor de Memoria ZRAM
+Comment=Configura, activa y administra memoria comprimida ZRAM en SinergiaLinux
+Exec=sinergia-zram-manager
+Icon=sinergia-zram-manager
+Terminal=false
+Type=Application
+Categories=System;Settings;Qt;
+StartupNotify=true

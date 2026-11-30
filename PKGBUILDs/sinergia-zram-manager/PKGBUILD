@@ -1,0 +1,29 @@
+# Maintainer: Nacho Telmo <sinergia.cumunidad.linuxera@gmail.com>
+pkgname=sinergia-zram-manager
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Configura, activa y administra memoria comprimida ZRAM en SinergiaLinux"
+arch=('any')
+url="https://github.com/Nacho-Telmo/sinergia-repo"
+license=('GPL-3.0-or-later')
+depends=(
+  'python'
+  'python-pyqt6'
+  'polkit'
+  'util-linux'
+  'zram-generator'
+)
+source=(
+  'main.py'
+  'sinergia-zram-manager.desktop'
+  'logo.svg'
+)
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm755 "${srcdir}/main.py" "${pkgdir}/usr/bin/sinergia-zram-manager"
+  install -Dm644 "${srcdir}/sinergia-zram-manager.desktop" \
+    "${pkgdir}/usr/share/applications/sinergia-zram-manager.desktop"
+  install -Dm644 "${srcdir}/logo.svg" \
+    "${pkgdir}/usr/share/icons/hicolor/scalable/apps/sinergia-zram-manager.svg"
+}

@@ -61,13 +61,13 @@ class SinergiaWelcome(QMainWindow):
         main_layout.setSpacing(12)
 
         # Encabezado
-        title = QLabel("🚀 Sinergia Comunidad Linuxera")
+        title = QLabel("🚀 SinergiaLinux, el poder en tus manos")
         title.setFont(QFont("Sans Serif", 15, QFont.Weight.Bold))
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setStyleSheet("margin-top: 5px;")
         main_layout.addWidget(title)
 
-        subtitle = QLabel("Bienvenido a tu entorno optimizado para Arch Linux")
+        subtitle = QLabel("Resolvé solo con clic")
         subtitle.setFont(QFont("Sans Serif", 10))
         subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         main_layout.addWidget(subtitle)

@@ -1,16 +1,16 @@
 # Maintainer: Sinergia <contacto@sinergia>
 pkgname=sinergia-welcome
 pkgver=2.0.0
-pkgrel=13
+pkgrel=14
 pkgdesc="Centro de Control y Bienvenida de Sinergia para Arch Linux"
 arch=('any')
 url="https://github.com/Nacho-Telmo/sinergia-repo"
 license=('GPL3')
-depends=('python' 'python-pyqt6' 'alacritty' 'sinergia-reflector-top' 'sinergia-cleaner' 'sinergia-dd-burner' 'sinergia-aur-helper' 'sinergia-service-manager' 'sinergia-store' 'sinergia-top' 'sinergia-dns-manager' 'sinergia-codec-fixer' 'sinergia-perifericos')
+depends=('python' 'python-pyqt6' 'qt6-svg' 'alacritty' 'sinergia-reflector-top' 'sinergia-cleaner' 'sinergia-dd-burner' 'sinergia-aur-helper' 'sinergia-service-manager' 'sinergia-store' 'sinergia-top' 'sinergia-dns-manager' 'sinergia-codec-fixer' 'sinergia-perifericos')
 source=('main.py'
         'sinergia-welcome.desktop'
         'sinergia-welcome'
-        'logo.png')
+        'sinergia-welcome.svg')
 sha256sums=('SKIP'
             'SKIP'
             'SKIP'
@@ -21,7 +21,7 @@ package() {
     install -d "$pkgdir/usr/share/sinergia-welcome"
     install -d "$pkgdir/usr/bin"
     install -d "$pkgdir/usr/share/applications"
-    install -d "$pkgdir/usr/share/icons/hicolor/256x256/apps"
+    install -d "$pkgdir/usr/share/icons/hicolor/scalable/apps"
 
     # Copiar el script principal de Python y recursos
     install -m 644 "$srcdir/main.py" "$pkgdir/usr/share/sinergia-welcome/"
@@ -33,5 +33,5 @@ package() {
     install -m 644 "$srcdir/sinergia-welcome.desktop" "$pkgdir/usr/share/applications/"
 
     # Copiar el ícono (lo toma como logo.png y lo guarda como sinergia-welcome.png)
-    install -m 644 "$srcdir/logo.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/sinergia-welcome.png"
+    install -m 644 "$srcdir/sinergia-welcome.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/sinergia-welcome.svg"
 }

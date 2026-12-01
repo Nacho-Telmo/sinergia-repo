@@ -41,11 +41,13 @@ class SinergiaWelcome(QMainWindow):
         self.setProperty("class", "sinergia-welcome")
 
         # 2. Respaldo visual directo de ícono en la ventana para cualquier entorno
-        icon_path_sys = Path(
-            "/usr/share/icons/hicolor/128x128/apps/sinergia-welcome.png"
-        )
-        if icon_path_sys.exists():
-            self.setWindowIcon(QIcon(str(icon_path_sys)))
+        for candidate in (
+            Path("/usr/share/icons/hicolor/scalable/apps/sinergia-welcome.svg"),
+            Path("/usr/share/icons/hicolor/128x128/apps/sinergia-welcome.png"),
+        ):
+            if candidate.exists():
+                self.setWindowIcon(QIcon(str(candidate)))
+                break
 
         self.setWindowTitle("Sinergia Welcome - Centro de Control")
         self.setFixedSize(540, 820)

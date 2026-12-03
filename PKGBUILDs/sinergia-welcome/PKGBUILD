@@ -1,37 +1,34 @@
 # Maintainer: Sinergia <contacto@sinergia>
 pkgname=sinergia-welcome
-pkgver=2.0.0
-pkgrel=14
+pkgver=3.0.0
+pkgrel=1
 pkgdesc="Centro de Control y Bienvenida de Sinergia para Arch Linux"
 arch=('any')
 url="https://github.com/Nacho-Telmo/sinergia-repo"
 license=('GPL3')
 depends=('python' 'python-pyqt6' 'qt6-svg' 'alacritty' 'sinergia-reflector-top' 'sinergia-cleaner' 'sinergia-dd-burner' 'sinergia-aur-helper' 'sinergia-service-manager' 'sinergia-store' 'sinergia-top' 'sinergia-dns-manager' 'sinergia-codec-fixer' 'sinergia-perifericos')
 source=('main.py'
+        'icons.json'
+        'welcome.svg'
         'sinergia-welcome.desktop'
-        'sinergia-welcome'
-        'sinergia-welcome.svg')
+        'sinergia-welcome')
 sha256sums=('SKIP'
+            'SKIP'
             'SKIP'
             'SKIP'
             'SKIP')
 
 package() {
-    # Crear directorios de destino
     install -d "$pkgdir/usr/share/sinergia-welcome"
     install -d "$pkgdir/usr/bin"
     install -d "$pkgdir/usr/share/applications"
     install -d "$pkgdir/usr/share/icons/hicolor/scalable/apps"
 
-    # Copiar el script principal de Python y recursos
-    install -m 644 "$srcdir/main.py" "$pkgdir/usr/share/sinergia-welcome/"
+    install -m 644 "$srcdir/main.py" "$pkgdir/usr/share/sinergia-welcome/main.py"
+    install -m 644 "$srcdir/icons.json" "$pkgdir/usr/share/sinergia-welcome/icons.json"
+    install -m 644 "$srcdir/welcome.svg" "$pkgdir/usr/share/sinergia-welcome/welcome.svg"
 
-    # Copiar el script lanzador global a /usr/bin con permisos de ejecución
     install -m 755 "$srcdir/sinergia-welcome" "$pkgdir/usr/bin/sinergia-welcome"
-
-    # Copiar el archivo .desktop
-    install -m 644 "$srcdir/sinergia-welcome.desktop" "$pkgdir/usr/share/applications/"
-
-    # Copiar el ícono (lo toma como logo.png y lo guarda como sinergia-welcome.png)
-    install -m 644 "$srcdir/sinergia-welcome.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/sinergia-welcome.svg"
+    install -m 644 "$srcdir/sinergia-welcome.desktop" "$pkgdir/usr/share/applications/sinergia-welcome.desktop"
+    install -m 644 "$srcdir/welcome.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/sinergia-welcome.svg"
 }

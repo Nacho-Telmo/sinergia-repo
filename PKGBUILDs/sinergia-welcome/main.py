@@ -1,357 +1,604 @@
 #!/usr/bin/env python3
 import json
-import logging
 import os
-from pathlib import Path
+import platform
 import shutil
 import subprocess
 import sys
-import tempfile
+from pathlib import Path
 
-# Forzar plataforma xcb solo si es necesario, pero manteniendo la flexibilidad multiplataforma
-# os.environ["QT_QPA_PLATFORM"] = "xcb"
-
-from PyQt6.QtCore import QEvent, Qt, QUrl, pyqtSlot
-from PyQt6.QtGui import QDesktopServices, QFont, QIcon
+from PyQt6.QtCore import QByteArray, QEvent, Qt, QUrl, pyqtSlot
+from PyQt6.QtGui import QCursor, QDesktopServices, QIcon, QPainter, QPixmap
+from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import (
-    QApplication,
-    QCheckBox,
-    QFrame,
-    QGridLayout,
-    QHBoxLayout,
-    QLabel,
-    QMainWindow,
-    QMessageBox,
-    QPushButton,
-    QVBoxLayout,
-    QWidget,
+    QApplication, QCheckBox, QFrame, QGridLayout, QHBoxLayout,
+    QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton,
+    QVBoxLayout, QWidget, QStackedWidget, QSizePolicy
 )
 
-AUTOSTART_PATH = os.path.expanduser(
-    "~/.config/autostart/sinergia-welcome.desktop"
-)
+APP_VERSION = "3.0.0"
+AUTOSTART_PATH = os.path.expanduser("~/.config/autostart/sinergia-welcome.desktop")
 SYSTEM_AUTOSTART_PATH = "/etc/xdg/autostart/sinergia-welcome.desktop"
+SCRIPT_DIR = Path(__file__).resolve().parent
+
+ICONS_JSON_CANDIDATES = [
+    SCRIPT_DIR / "icons.json",
+    Path("/usr/share/sinergia-welcome/icons.json"),
+]
+LOGO_CANDIDATES = [
+    str(SCRIPT_DIR / "welcome.svg"),
+    "/usr/share/sinergia-welcome/welcome.svg",
+    "/usr/share/icons/hicolor/scalable/apps/welcome.svg",
+    "/usr/share/icons/hicolor/scalable/apps/sinergia-welcome.svg",
+    "/usr/share/pixmaps/welcome.svg",
+    "/usr/share/pixmaps/sinergia-welcome.svg",
+]
+
+CYAN_L, CYAN_D = "#0097a7", "#26c6da"
+NEUTRAL_L, NEUTRAL_D = "#475569", "#e2e8f0"
+WARM_AMBER = "#f59e0b"
+
+
+def load_icons_catalog() -> tuple[dict, dict]:
+    for candidate in ICONS_JSON_CANDIDATES:
+        if candidate.exists():
+            try:
+                with open(candidate, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                if data.get("icons"):
+                    return data["icons"], data.get("_meta", {})
+            except Exception as e:
+                print(f"Error leyendo {candidate}: {e}")
+
+    return {
+        "dot": '<circle cx="12" cy="12" r="9"/>',
+        "rocket": '<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09Z"/>',
+        "info": '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+        "search": '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+        "wiki": '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>'
+    }, {
+        "viewBox": "0 0 24 24",
+        "stroke-width": 1.8,
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "fill": "none",
+        "recolor_token": "currentColor",
+    }
+
+
+ICONS, ICONS_META = load_icons_catalog()
+
+
+def _wrap_svg(body: str, color: str) -> str:
+    m = ICONS_META
+    body_tinted = body.replace(m.get("recolor_token", "currentColor"), color)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{m.get("viewBox", "0 0 24 24")}" '
+        f'fill="{m.get("fill", "none")}" stroke="{color}" '
+        f'stroke-width="{m.get("stroke-width", 1.8)}" '
+        f'stroke-linecap="{m.get("stroke-linecap", "round")}" '
+        f'stroke-linejoin="{m.get("stroke-linejoin", "round")}">{body_tinted}</svg>'
+    )
+
+
+def render_svg_icon(key: str, color: str, size: int = 22) -> QPixmap:
+    renderer = QSvgRenderer(QByteArray(_wrap_svg(ICONS.get(key, ICONS.get("dot", "")), color).encode("utf-8")))
+    pm = QPixmap(size, size)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    renderer.render(p)
+    p.end()
+    return pm
+
+
+def render_logo(size: int = 48) -> QPixmap:
+    for path in LOGO_CANDIDATES:
+        p = Path(path)
+        if p.exists() and p.suffix.lower() == ".svg":
+            try:
+                r = QSvgRenderer(str(p))
+                pm = QPixmap(size, size)
+                pm.fill(Qt.GlobalColor.transparent)
+                painter = QPainter(pm)
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+                r.render(painter)
+                painter.end()
+                if not pm.isNull():
+                    return pm
+            except Exception:
+                pass
+        elif p.exists() and p.suffix.lower() in (".png", ".jpg", ".jpeg"):
+            pm = QPixmap(str(p)).scaled(
+                size, size,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            if not pm.isNull():
+                return pm
+    return render_svg_icon("rocket", CYAN_D, size - 8)
+
+
+def detect_desktop() -> str:
+    return (
+        os.environ.get("XDG_CURRENT_DESKTOP", "").split(":")[0].strip()
+        or os.environ.get("DESKTOP_SESSION", "Desconocido").capitalize()
+        or "Desconocido"
+    )
+
+
+def detect_kernel() -> str:
+    return platform.release()
+
+
+def _read_system_metrics() -> tuple[str, str, str]:
+    ram_str = disk_str = uptime_str = "—"
+    try:
+        mem = {}
+        with open("/proc/meminfo", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith(("MemTotal:", "MemAvailable:")):
+                    key, val = line.split(":", 1)
+                    mem[key.strip()] = int(val.split()[0])
+        total_mem = mem.get("MemTotal", 0)
+        avail_mem = mem.get("MemAvailable", 0)
+        if total_mem > 0 and avail_mem >= 0:
+            ram_str = f"{int((total_mem - avail_mem) / total_mem * 100)}%"
+    except Exception:
+        ram_str = "—"
+
+    try:
+        _, used_disk, total_disk = shutil.disk_usage("/")
+        if total_disk > 0:
+            disk_str = f"{int(used_disk / total_disk * 100)}%"
+    except Exception:
+        disk_str = "—"
+
+    try:
+        with open("/proc/uptime", encoding="utf-8") as f:
+            uptime_sec = float(f.read().split()[0])
+        hours, mins = int(uptime_sec // 3600), int((uptime_sec % 3600) // 60)
+        uptime_str = f"{hours}h {mins}m"
+    except Exception:
+        uptime_str = "—"
+
+    return ram_str, disk_str, uptime_str
+
+
+def get_system_stats() -> str:
+    ram_str, disk_str, uptime_str = _read_system_metrics()
+    return f"Uso de RAM: {ram_str}\nDisco (/): {disk_str}\nEncendido: {uptime_str}"
+
+
+class ToolButton(QPushButton):
+    def __init__(self, icon_key: str, title: str, subtitle: str, role: str = "normal", parent=None):
+        super().__init__(parent)
+        self._icon_key = icon_key
+        self._role = role
+        self._title = title
+        self._subtitle = subtitle
+
+        self.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.setMinimumHeight(56)
+        self.setFlat(True)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(12, 6, 12, 6)
+        lay.setSpacing(10)
+
+        self.icon_box = QLabel()
+        self.icon_box.setFixedSize(32, 32)
+        self.icon_box.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(self.icon_box, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        txt = QVBoxLayout()
+        txt.setSpacing(2)
+        txt.setContentsMargins(0, 0, 0, 0)
+
+        self.lbl_title = QLabel(title)
+        self.lbl_title.setStyleSheet("font-weight: bold; font-size: 10pt;")
+        self.lbl_sub = QLabel(subtitle)
+        self.lbl_sub.setStyleSheet("font-size: 8.5pt;")
+
+        txt.addWidget(self.lbl_title)
+        txt.addWidget(self.lbl_sub)
+        lay.addLayout(txt, 1)
+
+    def apply_theme(self, is_light: bool):
+        c_title = "#1d1d1f" if is_light else "#f1f3f5"
+        c_sub = "#5f6368" if is_light else "#9aa0a6"
+
+        bg = "#ffffff" if is_light else "#181b20"
+        hov = "#f4f6f8" if is_light else "#20242c"
+        border = "rgba(0,0,0,0.1)" if is_light else "rgba(255,255,255,0.06)"
+
+        if self._role == "primary":
+            ic, i_bg = (CYAN_L, "rgba(0, 151, 167, 0.14)") if is_light else (CYAN_D, "rgba(38, 198, 218, 0.16)")
+        elif self._role == "warn":
+            ic, i_bg = WARM_AMBER, ("rgba(245, 158, 11, 0.14)" if is_light else "rgba(245, 158, 11, 0.16)")
+        else:
+            ic, i_bg = (NEUTRAL_L, "rgba(71, 85, 105, 0.08)") if is_light else (NEUTRAL_D, "rgba(226, 232, 240, 0.08)")
+
+        self.icon_box.setStyleSheet(f"background-color: {i_bg}; border-radius: 8px;")
+        self.icon_box.setPixmap(render_svg_icon(self._icon_key, ic, 20))
+        self.lbl_title.setStyleSheet(f"color: {c_title}; font-weight: bold; font-size: 10pt;")
+        self.lbl_sub.setStyleSheet(f"color: {c_sub}; font-size: 8.5pt;")
+
+        self.setStyleSheet(f"""
+            ToolButton {{
+                background: {bg};
+                border: 1px solid {border};
+                border-radius: 10px;
+                text-align: left;
+            }}
+            ToolButton:hover {{ background: {hov}; border-color: {ic}; }}
+        """)
+
+
+class HeaderWidget(QFrame):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("appHeader")
+        self.setFixedHeight(76)
+
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(16, 10, 16, 10)
+        lay.setSpacing(12)
+
+        self.logo = QLabel()
+        self.logo.setFixedSize(48, 48)
+        self.logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.logo.setPixmap(render_logo(48))
+        lay.addWidget(self.logo)
+
+        txt = QVBoxLayout()
+        txt.setSpacing(0)
+        self.title = QLabel("SinergiaLinux")
+        self.title.setStyleSheet("font-weight: bold; font-size: 16pt;")
+        self.subtitle = QLabel("Centro de Control")
+        self.subtitle.setStyleSheet("font-size: 10pt;")
+        txt.addWidget(self.title)
+        txt.addWidget(self.subtitle)
+        lay.addLayout(txt, 1)
+
+        self.chip = QLabel(f"{detect_desktop()} · Kernel {detect_kernel()}")
+        self.chip.setStyleSheet("font-size: 9pt;")
+        self.chip.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.chip.setFixedHeight(24)
+        lay.addWidget(self.chip, 0, Qt.AlignmentFlag.AlignVCenter)
+
+    def apply_theme(self, is_light: bool):
+        gt, gb = ("#e6f7fa", "#f4f6f8") if is_light else ("#0f1a1e", "#101216")
+        c_t, c_s = ("#1d1d1f", "#5f6368") if is_light else ("#f1f3f5", "#9aa0a6")
+        c_bg, c_c = ("rgba(0, 151, 167, 0.14)", "#00838f") if is_light else ("rgba(38, 198, 218, 0.18)", "#4dd0e1")
+
+        self.setStyleSheet(
+            f"HeaderWidget#appHeader {{ border-top-left-radius: 12px; border-top-right-radius: 12px; "
+            f"border: none; background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {gt}, stop:1 {gb}); }}"
+        )
+        self.title.setStyleSheet(f"color: {c_t}; font-weight: bold; font-size: 16pt;")
+        self.subtitle.setStyleSheet(f"color: {c_s}; font-size: 10pt;")
+        self.chip.setStyleSheet(
+            f"background-color: {c_bg}; color: {c_c}; border-radius: 12px; "
+            f"padding: 2px 10px; font-weight: bold; font-size: 9pt;"
+        )
 
 
 class SinergiaWelcome(QMainWindow):
     def __init__(self):
         super().__init__()
-
-        # 1. Configuración de clase para X11 (WM_CLASS) para que coincida con el .desktop
         self.setProperty("class", "sinergia-welcome")
-
-        # 2. Respaldo visual directo de ícono en la ventana para cualquier entorno
-        for candidate in (
-            Path("/usr/share/icons/hicolor/scalable/apps/sinergia-welcome.svg"),
-            Path("/usr/share/icons/hicolor/128x128/apps/sinergia-welcome.png"),
-        ):
-            if candidate.exists():
-                self.setWindowIcon(QIcon(str(candidate)))
+        for c in LOGO_CANDIDATES:
+            if Path(c).exists():
+                self.setWindowIcon(QIcon(c))
                 break
 
         self.setWindowTitle("Sinergia Welcome - Centro de Control")
-        self.setFixedSize(540, 820)
+        self.setMinimumSize(820, 600)
+        self.resize(940, 680)
         self.init_ui()
-        # Aplicar el tema inicial según la configuración del sistema
-        self.actualizar_estilo_segun_tema()
+        self.actualizar_estilo()
 
     def init_ui(self):
-        central_widget = QWidget()
-        self.setCentralWidget(central_widget)
-        main_layout = QVBoxLayout(central_widget)
-        main_layout.setContentsMargins(25, 20, 25, 20)
-        main_layout.setSpacing(12)
+        central = QWidget()
+        self.setCentralWidget(central)
+        root = QVBoxLayout(central)
+        root.setContentsMargins(14, 14, 14, 12)
+        root.setSpacing(10)
 
-        # Encabezado
-        title = QLabel("🚀 SinergiaLinux, el poder en tus manos")
-        title.setFont(QFont("Sans Serif", 15, QFont.Weight.Bold))
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet("margin-top: 5px;")
-        main_layout.addWidget(title)
+        self.header = HeaderWidget()
+        root.addWidget(self.header)
 
-        subtitle = QLabel("Resolvé solo con clic")
-        subtitle.setFont(QFont("Sans Serif", 10))
-        subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        main_layout.addWidget(subtitle)
+        tab_bar_layout = QHBoxLayout()
+        tab_bar_layout.setSpacing(0)
 
-        # Separador visual 1
-        line = QFrame()
-        line.setObjectName("separator")
-        line.setFrameShape(QFrame.Shape.HLine)
-        main_layout.addWidget(line)
+        self.btn_tab_welcome = QPushButton("Bienvenida")
+        self.btn_tab_tools = QPushButton("Herramientas")
+        self.tab_buttons = [self.btn_tab_welcome, self.btn_tab_tools]
 
-        # Grilla de Accesos Directos
-        grid = QGridLayout()
-        grid.setSpacing(8)
+        for btn in self.tab_buttons:
+            btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+            btn.setFixedSize(140, 36)
+            tab_bar_layout.addWidget(btn)
 
-        # Sección: Mantenimiento y Sistema (Botones compactos y texto centrado)
-        lbl_sys = QLabel("🛠️ Mantenimiento y Sistema")
-        lbl_sys.setFont(QFont("Sans Serif", 10, QFont.Weight.Bold))
-        lbl_sys.setStyleSheet("margin-top: 2px;")
-        grid.addWidget(lbl_sys, 0, 0, 1, 2)
+        self.btn_tab_welcome.clicked.connect(lambda: self.switch_tab(0))
+        self.btn_tab_tools.clicked.connect(lambda: self.switch_tab(1))
 
-        btn_update = QPushButton("🔄 Actualizar Sistema")
-        btn_update.setFixedHeight(30)
-        btn_update.clicked.connect(self.on_update_clicked)
-        grid.addWidget(btn_update, 1, 0, 1, 2)
+        center_tabs = QHBoxLayout()
+        center_tabs.addStretch()
+        center_tabs.addLayout(tab_bar_layout)
+        center_tabs.addStretch()
+        root.addLayout(center_tabs)
 
-        btn_store = QPushButton("🛍️ Sinergia Store (Tienda de Apps)")
-        btn_store.setFixedHeight(30)
-        btn_store.clicked.connect(self.on_store_clicked)
-        grid.addWidget(btn_store, 2, 0, 1, 2)
+        self.stack = QStackedWidget()
+        self.tab_welcome = QWidget()
+        self.tab_tools = QWidget()
+        self.stack.addWidget(self.tab_welcome)
+        self.stack.addWidget(self.tab_tools)
+        root.addWidget(self.stack, 1)
 
-        btn_mirrors = QPushButton("⚡ Refrescar Mirrors")
-        btn_mirrors.setFixedHeight(30)
-        btn_mirrors.clicked.connect(self.on_mirrors_clicked)
-        grid.addWidget(btn_mirrors, 3, 0, 1, 2)
+        self.setup_welcome_tab()
+        self.setup_tools_tab()
+        self.switch_tab(0)
 
-        btn_clean = QPushButton("🧹 Limpiar Caché / Huérfanos")
-        btn_clean.setFixedHeight(30)
-        btn_clean.clicked.connect(self.on_clean_clicked)
-        grid.addWidget(btn_clean, 4, 0, 1, 2)
-
-        # Guardar referencias para actualizar estilos dinámicamente
-        self.top_buttons = [btn_update, btn_store, btn_mirrors, btn_clean]
-
-        # Sección: Diagnóstico y Herramientas Novato
-        lbl_diag = QLabel("🔍 Diagnóstico y Herramientas")
-        lbl_diag.setFont(QFont("Sans Serif", 10, QFont.Weight.Bold))
-        lbl_diag.setStyleSheet("margin-top: 6px;")
-        grid.addWidget(lbl_diag, 5, 0, 1, 2)
-
-        btn_info = QPushButton("💻 Información del Sistema")
-        btn_info.setFixedHeight(34)
-        btn_info.clicked.connect(self.on_info_clicked)
-        grid.addWidget(btn_info, 6, 0)
-
-        btn_net = QPushButton("🌐 Probar Conexión Red")
-        btn_net.setFixedHeight(34)
-        btn_net.clicked.connect(self.on_net_clicked)
-        grid.addWidget(btn_net, 6, 1)
-
-        btn_burner = QPushButton("🔥 Grabar ISO (DD Burner)")
-        btn_burner.setFixedHeight(34)
-        btn_burner.clicked.connect(self.on_burner_clicked)
-        grid.addWidget(btn_burner, 7, 0)
-
-        btn_services = QPushButton("⚙️ Gestor de Servicios")
-        btn_services.setFixedHeight(34)
-        btn_services.clicked.connect(self.on_services_clicked)
-        grid.addWidget(btn_services, 7, 1)
-
-        btn_aur = QPushButton("📦 Gestor AUR Helper")
-        btn_aur.setFixedHeight(34)
-        btn_aur.clicked.connect(self.on_aur_clicked)
-        grid.addWidget(btn_aur, 8, 0)
-
-        btn_logs = QPushButton("📋 Ver Logs de Errores")
-        btn_logs.setFixedHeight(34)
-        btn_logs.clicked.connect(self.on_logs_clicked)
-        grid.addWidget(btn_logs, 8, 1)
-
-        # Fila unificada para Sinergia DNS Manager y Sinergia Top lado a lado
-        btn_dns = QPushButton("🌐 Sinergia DNS Manager")
-        btn_dns.setFixedHeight(34)
-        btn_dns.clicked.connect(self.on_dns_clicked)
-        grid.addWidget(btn_dns, 9, 0)
-
-        btn_top = QPushButton("📊 Sinergia Top")
-        btn_top.setFixedHeight(34)
-        btn_top.clicked.connect(self.on_top_clicked)
-        grid.addWidget(btn_top, 9, 1)
-
-        # Fila unificada para Sinergia Codec Fixer y Sinergia Periféricos lado a lado
-        btn_codec = QPushButton("🎬 Sinergia Codec Fixer")
-        btn_codec.setFixedHeight(34)
-        btn_codec.clicked.connect(self.on_codec_clicked)
-        grid.addWidget(btn_codec, 10, 0)
-
-        btn_perifericos = QPushButton("🖨️ Sinergia Periféricos")
-        btn_perifericos.setFixedHeight(34)
-        btn_perifericos.clicked.connect(self.on_perifericos_clicked)
-        grid.addWidget(btn_perifericos, 10, 1)
-
-        self.grid_buttons = [
-            btn_info,
-            btn_net,
-            btn_burner,
-            btn_services,
-            btn_aur,
-            btn_logs,
-            btn_dns,
-            btn_top,
-            btn_codec,
-            btn_perifericos,
-        ]
-
-        main_layout.addLayout(grid)
-
-        # Separador visual 2
-        line2 = QFrame()
-        line2.setObjectName("separator")
-        line2.setFrameShape(QFrame.Shape.HLine)
-        main_layout.addWidget(line2)
-
-        # Comunidad
-        lbl_com = QLabel("🌐 Comunidad")
-        lbl_com.setFont(QFont("Sans Serif", 10, QFont.Weight.Bold))
-        main_layout.addWidget(lbl_com)
-
-        com_layout = QHBoxLayout()
-        btn_yt = QPushButton("📺 YouTube")
-        btn_yt.setFixedHeight(34)
-        btn_yt.clicked.connect(self.open_yt)
-        com_layout.addWidget(btn_yt)
-
-        btn_tg = QPushButton("💬 Telegram")
-        btn_tg.setFixedHeight(34)
-        btn_tg.clicked.connect(self.open_tg)
-        com_layout.addWidget(btn_tg)
-
-        btn_repo = QPushButton("💻 Repo Web")
-        btn_repo.setFixedHeight(34)
-        btn_repo.clicked.connect(self.open_repo)
-        com_layout.addWidget(btn_repo)
-
-        self.comm_buttons = [btn_yt, btn_tg, btn_repo]
-
-        main_layout.addLayout(com_layout)
-        main_layout.addStretch()
-
-        # Checkbox autostart
-        if not os.path.exists(AUTOSTART_PATH) and not os.path.exists(
-            SYSTEM_AUTOSTART_PATH
-        ):
+        footer = QHBoxLayout()
+        footer.setContentsMargins(4, 4, 4, 0)
+        if not os.path.exists(AUTOSTART_PATH) and not os.path.exists(SYSTEM_AUTOSTART_PATH):
             try:
                 self.crear_archivo_autostart(hidden=False)
             except Exception as e:
-                print(f"No se pudo crear el autostart por defecto: {e}")
+                print(f"No se pudo crear autostart: {e}")
 
-        self.chk_autostart = QCheckBox(
-            "Mostrar esta ventana al iniciar el sistema"
-        )
+        self.chk_autostart = QCheckBox("Mostrar esta ventana al iniciar el sistema")
+        self.chk_autostart.setObjectName("chkAutostart")
+        self.chk_autostart.setStyleSheet("font-size: 9pt;")
         self.chk_autostart.setChecked(self.is_autostart_enabled())
         self.chk_autostart.toggled.connect(self.toggle_autostart)
-        main_layout.addWidget(self.chk_autostart)
+        self.chk_autostart.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        footer.addWidget(self.chk_autostart, 1)
+
+        self.lbl_version = QLabel(f"v{APP_VERSION}")
+        self.lbl_version.setObjectName("lblVersion")
+        self.lbl_version.setStyleSheet("font-size: 8pt; margin-right: 8px;")
+        footer.addWidget(self.lbl_version, 0)
+
+        self.btn_about = QPushButton()
+        self.btn_about.setObjectName("btnAbout")
+        self.btn_about.setFixedSize(24, 24)
+        self.btn_about.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_about.setToolTip("Acerca de Sinergia Welcome")
+        self.btn_about.clicked.connect(self.open_about)
+        footer.addWidget(self.btn_about, 0)
+
+        root.addLayout(footer)
+
+    def switch_tab(self, index):
+        self.stack.setCurrentIndex(index)
+        for i, btn in enumerate(self.tab_buttons):
+            btn.setProperty("active", i == index)
+        self.update_tab_styles()
+
+    def update_tab_styles(self):
+        palette = QApplication.palette()
+        is_light = palette.color(palette.ColorRole.Window).lightness() > 128
+
+        if is_light:
+            t_p, t_m, s_c = "#1d1d1f", "#5f6368", "#00838f"
+            tab_bg, tab_bg_hov = "transparent", "#e1e5ea"
+        else:
+            t_p, t_m, s_c = "#f1f3f5", "#9aa0a6", "#4dd0e1"
+            tab_bg, tab_bg_hov = "transparent", "#1f242b"
+
+        for btn in self.tab_buttons:
+            is_active = btn.property("active")
+            bg = tab_bg_hov if is_active else tab_bg
+            color = s_c if is_active else t_m
+            b_border = f"2px solid {s_c}" if is_active else "2px solid transparent"
+
+            btn.setStyleSheet(f"""
+                QPushButton {{
+                    background: {bg};
+                    color: {color};
+                    font-weight: bold;
+                    font-size: 10.5pt;
+                    border: none;
+                    border-bottom: {b_border};
+                    border-top-left-radius: 8px;
+                    border-top-right-radius: 8px;
+                }}
+                QPushButton:hover {{
+                    background: {tab_bg_hov};
+                    color: {t_p};
+                }}
+            """)
+
+    def setup_welcome_tab(self):
+        lay = QVBoxLayout(self.tab_welcome)
+        lay.setContentsMargins(10, 10, 10, 10)
+        lay.setSpacing(20)
+
+        main_h = QHBoxLayout()
+        main_h.setSpacing(24)
+
+        left = QVBoxLayout()
+        left.setSpacing(12)
+
+        self.state_card = QFrame()
+        self.state_card.setObjectName("stateCard")
+        sl = QVBoxLayout(self.state_card)
+        sl.setContentsMargins(16, 16, 16, 16)
+        sl.setSpacing(8)
+
+        self.lbl_state_title = QLabel("Estado del sistema")
+        self.lbl_state_title.setStyleSheet("font-weight: bold; font-size: 10pt;")
+        sl.addWidget(self.lbl_state_title)
+
+        self.lbl_state_body = QLabel(get_system_stats())
+        self.lbl_state_body.setStyleSheet("font-size: 9.5pt;")
+        sl.addWidget(self.lbl_state_body)
+        left.addWidget(self.state_card)
+
+        self.btn_update = ToolButton("update", "Actualizar Sistema", "Pacman + AUR en un clic", role="primary")
+        self.btn_update.clicked.connect(self.on_update_clicked)
+        left.addWidget(self.btn_update)
+
+        self.btn_store = ToolButton("store", "Sinergia Store", "Tienda de aplicaciones", role="primary")
+        self.btn_store.clicked.connect(self.on_store_clicked)
+        left.addWidget(self.btn_store)
+        left.addStretch()
+
+        main_h.addLayout(left, 1)
+
+        right = QVBoxLayout()
+        right.setSpacing(12)
+
+        self.big_logo = QLabel()
+        self.big_logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.big_logo.setPixmap(render_logo(80))
+        right.addWidget(self.big_logo)
+
+        self.lbl_comunidad = QLabel("Recursos y Comunidad")
+        self.lbl_comunidad.setStyleSheet("font-weight: bold; font-size: 11pt;")
+        self.lbl_comunidad.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        right.addWidget(self.lbl_comunidad)
+
+        com_box = QVBoxLayout()
+        com_box.setSpacing(8)
+
+        self.btn_yt = ToolButton("youtube", "YouTube", "@Sinergia-Comunidad-Linuxera", role="normal")
+        self.btn_yt.clicked.connect(self.open_yt)
+        self.btn_tg = ToolButton("telegram", "Telegram", "Canal de la Comunidad", role="normal")
+        self.btn_tg.clicked.connect(self.open_tg)
+        self.btn_wiki = ToolButton("wiki", "Instalador / Guía", "Sinergia Installer", role="normal")
+        self.btn_wiki.clicked.connect(self.open_wiki)
+        self.btn_repo = ToolButton("repo", "Sitio Web Oficial", "Repositorio Sinergia", role="normal")
+        self.btn_repo.clicked.connect(self.open_repo)
+
+        for b in [self.btn_yt, self.btn_tg, self.btn_wiki, self.btn_repo]:
+            com_box.addWidget(b)
+
+        right.addLayout(com_box)
+        right.addStretch()
+
+        main_h.addLayout(right, 1)
+        lay.addLayout(main_h)
+        lay.addStretch()
+
+    def setup_tools_tab(self):
+        lay = QVBoxLayout(self.tab_tools)
+        lay.setContentsMargins(10, 10, 10, 10)
+        lay.setSpacing(12)
+
+        self.search_bar = QLineEdit()
+        self.search_bar.setPlaceholderText("🔍 Buscar herramienta...")
+        self.search_bar.setFixedHeight(36)
+        self.search_bar.textChanged.connect(self.filter_tools)
+        lay.addWidget(self.search_bar)
+
+        self.lbl_tools = QLabel("Todas las Herramientas")
+        self.lbl_tools.setStyleSheet("font-weight: bold; font-size: 11pt; margin-top: 6px;")
+        lay.addWidget(self.lbl_tools)
+
+        grid = QGridLayout()
+        grid.setSpacing(10)
+
+        tools = [
+            ("mirrors", "Refrescar Mirrors", "Optimizar servidores", self.on_mirrors_clicked, "normal"),
+            ("clean", "Limpiar Caché", "Huérfanos y temporales", self.on_clean_clicked, "normal"),
+            ("info", "Info Sistema", "Datos del hardware", self.on_info_clicked, "normal"),
+            ("net", "Probar Red", "Test de conexión", self.on_net_clicked, "normal"),
+            ("iso", "Grabar ISO", "DD Burner", self.on_burner_clicked, "normal"),
+            ("services", "Servicios", "Gestor systemd", self.on_services_clicked, "normal"),
+            ("aur", "AUR Helper", "Paquetes comunidad", self.on_aur_clicked, "normal"),
+            ("logs", "Ver Logs", "Errores del sistema", self.on_logs_clicked, "normal"),
+            ("dns", "DNS Manager", "Configurar DNS", self.on_dns_clicked, "normal"),
+            ("top", "Sinergia Top", "Monitor TUI", self.on_top_clicked, "normal"),
+            ("codec", "Codec Fixer", "Reparar multimedia", self.on_codec_clicked, "normal"),
+            ("peripherals", "Periféricos", "Impresoras y más", self.on_perifericos_clicked, "normal"),
+        ]
+
+        self.grid_buttons = []
+        for i, (icon_key, title, subtitle, slot, role) in enumerate(tools):
+            btn = ToolButton(icon_key, title, subtitle, role)
+            btn.clicked.connect(slot)
+            grid.addWidget(btn, i // 3, i % 3)
+            self.grid_buttons.append(btn)
+
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 1)
+        grid.setColumnStretch(2, 1)
+        lay.addLayout(grid)
+        lay.addStretch()
+
+    def filter_tools(self, text):
+        t = text.lower()
+        for btn in self.grid_buttons:
+            visible = t in btn._title.lower() or t in btn._subtitle.lower()
+            btn.setVisible(visible)
 
     def changeEvent(self, event):
         if event.type() == QEvent.Type.ApplicationPaletteChange:
-            self.actualizar_estilo_segun_tema()
+            self.actualizar_estilo()
         super().changeEvent(event)
 
-    def actualizar_estilo_segun_tema(self):
+    def actualizar_estilo(self):
         palette = QApplication.palette()
-        bg_color = palette.color(palette.ColorRole.Window)
-        is_light_mode = bg_color.lightness() > 128
+        is_light = palette.color(palette.ColorRole.Window).lightness() > 128
 
-        if is_light_mode:
-            self.setStyleSheet("""
-                QMainWindow {
-                    background-color: #f5f5f5;
-                    color: #222222;
-                }
-                QLabel {
-                    color: #222222;
-                }
-                QCheckBox {
-                    color: #333333;
-                    font-size: 10pt;
-                }
-                QFrame#separator {
-                    background-color: #cccccc;
-                    border: none;
-                    max-height: 2px;
-                }
-            """)
-            top_bg, top_hover = "#ffffff", "#eaeaea"
-            grid_bg, grid_hover = "#ffffff", "#eaeaea"
-            comm_bg, comm_hover = "#ffffff", "#eaeaea"
+        if is_light:
+            w_bg, t_p, t_m = "#f4f6f8", "#1d1d1f", "#5f6368"
+            c_bg, c_bd, s_c = "#ffffff", "#e1e5ea", "#00838f"
+            btn_a_hov = "#eef2f5"
+            search_bg, search_bd = "#ffffff", "#e1e5ea"
         else:
-            self.setStyleSheet("""
-                QMainWindow {
-                    background-color: #121212;
-                    color: #ffffff;
-                }
-                QLabel {
-                    color: #ffffff;
-                }
-                QCheckBox {
-                    color: #dddddd;
-                    font-size: 10pt;
-                }
-                QFrame#separator {
-                    background-color: #333333;
-                    border: none;
-                    max-height: 2px;
-                }
-            """)
-            top_bg, top_hover = "#1e1e1e", "#2d2d2d"
-            grid_bg, grid_hover = "#1e1e1e", "#2d2d2d"
-            comm_bg, comm_hover = "#1e1e1e", "#2d2d2d"
+            w_bg, t_p, t_m = "#101216", "#f1f3f5", "#9aa0a6"
+            c_bg, c_bd, s_c = "#181b20", "rgba(255, 255, 255, 0.06)", "#4dd0e1"
+            btn_a_hov = "#20242c"
+            search_bg, search_bd = "#181b20", "rgba(255,255,255,0.1)"
 
-        top_style = f"""
-            QPushButton {{
-                background-color: {top_bg};
-                color: {'#222222' if is_light_mode else '#ffffff'};
-                border: 1px solid #00acc1;
-                border-radius: 6px;
-                font-weight: bold;
-                font-size: 9pt;
-                text-align: center;
-            }}
-            QPushButton:hover {{
-                background-color: {top_hover};
-                border: 1px solid {'#00838f' if is_light_mode else '#ffffff'};
-            }}
-        """
-        for btn in self.top_buttons:
-            btn.setStyleSheet(top_style)
+        self.header.apply_theme(is_light)
+        for b in [
+            self.btn_update, self.btn_store, self.btn_yt,
+            self.btn_tg, self.btn_wiki, self.btn_repo, *self.grid_buttons
+        ]:
+            b.apply_theme(is_light)
 
-        # TEXTO CENTRADO EN LOS BOTONES DE LA GRILLA
-        grid_style = f"""
-            QPushButton {{
-                background-color: {grid_bg};
-                color: {'#222222' if is_light_mode else '#ffffff'};
-                border: 1px solid #7e57c2;
-                border-radius: 6px;
-                font-weight: bold;
-                font-size: 9pt;
-                text-align: center;
-            }}
-            QPushButton:hover {{
-                background-color: {grid_hover};
-                border: 1px solid {'#5e35b1' if is_light_mode else '#ffffff'};
-            }}
-        """
-        for btn in self.grid_buttons:
-            btn.setStyleSheet(grid_style)
+        self.btn_about.setIcon(QIcon(render_svg_icon("info", t_m, 20)))
+        self.update_tab_styles()
 
-        # TEXTO CENTRADO EN LOS BOTONES DE COMUNIDAD
-        comm_style = f"""
-            QPushButton {{
-                background-color: {comm_bg};
-                color: {'#222222' if is_light_mode else '#ffffff'};
-                border: 1px solid #ffb74d;
-                border-radius: 6px;
-                font-weight: bold;
-                font-size: 9pt;
-                text-align: center;
+        self.setStyleSheet(f"""
+            QMainWindow {{ background-color: {w_bg}; }}
+            QLabel {{ color: {t_p}; }}
+            QLabel#lblVersion {{ color: {t_m}; }}
+            QCheckBox#chkAutostart {{ color: {s_c}; font-weight: bold; }}
+            QFrame#stateCard {{ background-color: {c_bg}; border: 1px solid {c_bd}; border-radius: 12px; }}
+            QLineEdit {{
+                background: {search_bg};
+                color: {t_p};
+                border: 1px solid {search_bd};
+                border-radius: 8px;
+                padding: 4px 12px;
+                font-size: 10pt;
             }}
-            QPushButton:hover {{
-                background-color: {comm_hover};
-                border: 1px solid {'#f57c00' if is_light_mode else '#ffffff'};
-            }}
-        """
-        for btn in self.comm_buttons:
-            btn.setStyleSheet(comm_style)
+            QLineEdit:focus {{ border-color: {s_c}; }}
+            QPushButton#btnAbout {{ background: transparent; border: none; border-radius: 12px; }}
+            QPushButton#btnAbout:hover {{ background-color: {btn_a_hov}; }}
+        """)
+        for lbl in (self.lbl_tools, self.lbl_comunidad):
+            lbl.setStyleSheet(f"color: {s_c}; font-weight: bold; font-size: 11pt;")
+        self.lbl_state_title.setStyleSheet(f"color: {s_c}; font-weight: bold; font-size: 10pt;")
+        self.lbl_state_body.setStyleSheet(f"color: {t_m}; font-size: 9.5pt;")
 
+    # --- Slots de acciones ---
     @pyqtSlot()
     def on_update_clicked(self):
-        comando = (
-            "sudo pacman -Syu --noconfirm && yay -Syu --noconfirm; echo ''; echo"
-            " '¡Actualización completada con éxito!'; sleep 8"
+        cmd = (
+            "sudo pacman -Syu --noconfirm && "
+            "{ command -v yay >/dev/null 2>&1 && yay -Syu --noconfirm || true; } && "
+            "echo '' && echo '¡Actualización completada con éxito!' && sleep 8"
         )
-        self.run_in_terminal(comando)
+        self.run_in_terminal(cmd)
 
     @pyqtSlot()
     def on_store_clicked(self):
@@ -363,7 +610,14 @@ class SinergiaWelcome(QMainWindow):
 
     @pyqtSlot()
     def on_clean_clicked(self):
-        self.run_app("sinergia-cleaner")
+        reply = QMessageBox.question(
+            self,
+            "Confirmar Limpieza",
+            "¿Seguro que deseas limpiar la caché y paquetes huérfanos?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        )
+        if reply == QMessageBox.StandardButton.Yes:
+            self.run_app("sinergia-cleaner")
 
     @pyqtSlot()
     def on_burner_clicked(self):
@@ -379,34 +633,26 @@ class SinergiaWelcome(QMainWindow):
 
     @pyqtSlot()
     def on_top_clicked(self):
-        # Al ser una TUI, se lanza correctamente dentro de Alacritty
         self.run_in_terminal("sinergia-top")
 
     @pyqtSlot()
     def on_dns_clicked(self):
-        # Lanza la interfaz gráfica de Sinergia DNS Manager
         self.run_app("sinergia-dns-manager")
 
     @pyqtSlot()
     def on_codec_clicked(self):
-        # Lanza la interfaz gráfica de Sinergia Codec Fixer
         self.run_app("sinergia-codec-fixer")
 
     @pyqtSlot()
     def on_perifericos_clicked(self):
-        # Lanza la interfaz gráfica de Sinergia Periféricos
         self.run_app("sinergia-perifericos")
 
     @pyqtSlot()
     def on_info_clicked(self):
-        fetch_cmd = (
-            "fastfetch"
-            if shutil.which("fastfetch")
-            else (
-                "neofetch" if shutil.which("neofetch") else "uname -a && lscpu"
-            )
+        self.run_in_terminal(
+            "fastfetch" if shutil.which("fastfetch")
+            else ("neofetch" if shutil.which("neofetch") else "uname -a && lscpu")
         )
-        self.run_in_terminal(fetch_cmd)
 
     @pyqtSlot()
     def on_net_clicked(self):
@@ -418,34 +664,43 @@ class SinergiaWelcome(QMainWindow):
 
     @pyqtSlot()
     def open_yt(self):
-        QDesktopServices.openUrl(
-            QUrl("https://www.youtube.com/@Sinergia-Comunidad-Linuxera")
-        )
+        QDesktopServices.openUrl(QUrl("https://www.youtube.com/@Sinergia-Comunidad-Linuxera"))
 
     @pyqtSlot()
     def open_tg(self):
         QDesktopServices.openUrl(QUrl("https://t.me/Guias_NovumSinergia"))
 
     @pyqtSlot()
+    def open_wiki(self):
+        QDesktopServices.openUrl(QUrl("https://github.com/Nacho-Telmo/sinergia-installer"))
+
+    @pyqtSlot()
     def open_repo(self):
-        QDesktopServices.openUrl(
-            QUrl("https://nacho-telmo.github.io/sinergia-repo/")
+        QDesktopServices.openUrl(QUrl("https://nacho-telmo.github.io/sinergia-installer/"))
+
+    @pyqtSlot()
+    def open_about(self):
+        msg = QMessageBox(self)
+        msg.setWindowTitle("Acerca de Sinergia Welcome")
+        msg.setText("<h3>Sinergia Welcome</h3><p>Centro de Control de SinergiaLinux</p>")
+        msg.setInformativeText(
+            f"<b>Versión:</b> {APP_VERSION}<br>"
+            "<b>Entorno:</b> " + detect_desktop() + "<br>"
+            "<b>Kernel:</b> " + detect_kernel() + "<br><br>"
+            "Desarrollado para la comunidad de SinergiaLinux.<br>"
+            "<a href='https://nacho-telmo.github.io/sinergia-repo/'>Sitio web oficial</a>"
         )
+        msg.setIconPixmap(render_logo(64))
+        msg.exec()
 
     def run_in_terminal(self, command_str):
         term = shutil.which("alacritty")
         if not term:
-            QMessageBox.warning(
-                self,
-                "Terminal no encontrada",
-                "El emulador 'alacritty' no está instalado.",
-            )
+            QMessageBox.warning(self, "Terminal no encontrada", "El emulador 'alacritty' no está instalado.")
             return
-
-        args = [term, "-e", "bash", "-c", command_str + "; read"]
         try:
             subprocess.Popen(
-                args,
+                [term, "-e", "bash", "-c", command_str + "; read"],
                 start_new_session=True,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
@@ -462,7 +717,6 @@ class SinergiaWelcome(QMainWindow):
                 f"El ejecutable '{app_name}' no está instalado en el sistema.",
             )
             return
-
         try:
             subprocess.Popen(
                 [app_name],
@@ -478,10 +732,7 @@ class SinergiaWelcome(QMainWindow):
         if os.path.exists(AUTOSTART_PATH):
             try:
                 with open(AUTOSTART_PATH, "r", encoding="utf-8") as f:
-                    for line in f:
-                        if line.strip().lower() == "hidden=true":
-                            return False
-                return True
+                    return not any(line.strip().lower() == "hidden=true" for line in f)
             except Exception:
                 return True
         return os.path.exists(SYSTEM_AUTOSTART_PATH)
@@ -507,16 +758,14 @@ class SinergiaWelcome(QMainWindow):
     def toggle_autostart(self, checked):
         if checked:
             self.crear_archivo_autostart(hidden=False)
-        else:
-            if os.path.exists(SYSTEM_AUTOSTART_PATH):
-                self.crear_archivo_autostart(hidden=True)
-            elif os.path.exists(AUTOSTART_PATH):
-                os.remove(AUTOSTART_PATH)
+        elif os.path.exists(SYSTEM_AUTOSTART_PATH):
+            self.crear_archivo_autostart(hidden=True)
+        elif os.path.exists(AUTOSTART_PATH):
+            os.remove(AUTOSTART_PATH)
 
 
 if __name__ == "__main__":
     QApplication.setDesktopFileName("sinergia-welcome")
-
     app = QApplication(sys.argv)
     window = SinergiaWelcome()
     window.show()

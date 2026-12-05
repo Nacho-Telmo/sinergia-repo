@@ -1,7 +1,7 @@
 # Maintainer: Nacho <sinergia@comunidad.linuxera>
 pkgname=sinergia-aur-helper
 pkgver=1.0.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Asistente gráfico en PyQt6 para buscar, inspeccionar y gestionar paquetes de AUR"
 arch=('any')
 url="https://github.com/Nacho-Telmo/sinergia-aur-helper"

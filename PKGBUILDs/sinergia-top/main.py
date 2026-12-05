@@ -9,7 +9,7 @@ import time
 
 
 class CastellanoComandosProvider(Provider):
-    """Comandos en castellano visibles al abrir la paleta y al filtrar."""
+    """Comandos en castellano para la paleta de Sinergia Top."""
 
     async def discover(self) -> Hits:
         app = self.app
@@ -29,7 +29,7 @@ class CastellanoComandosProvider(Provider):
         return [
             (
                 "Teclas",
-                "Mostrar ayuda del widget enfocado y resumen de teclas disponibles",
+                "Mostrar ayuda del elemento enfocado y resumen de atajos de teclado",
                 lambda: app.run_action("show_help_panel"),
             ),
             (
@@ -63,7 +63,7 @@ class CastellanoComandosProvider(Provider):
 class SinergiaTopApp(App):
     TITLE = "Sinergia Top"
     SUB_TITLE = "Monitor del sistema en tiempo real"
-    COMMANDS = App.COMMANDS | {CastellanoComandosProvider}
+    COMMANDS = {CastellanoComandosProvider}
 
     COMMAND_PALETTE_BINDING_DESCRIPTION = "Menú / Paleta"
     HELP_BINDING_DESCRIPTION = "Ayuda"

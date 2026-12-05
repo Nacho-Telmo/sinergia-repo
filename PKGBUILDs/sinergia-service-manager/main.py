@@ -1,24 +1,80 @@
 #!/usr/bin/env python3
-import sys
 import os
 import subprocess
+import sys
 import time
 
 os.environ["QT_QPA_PLATFORM"] = "xcb"
 
-from PyQt6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QVBoxLayout,
-    QHBoxLayout, QLabel, QPushButton, QTableWidget, QTableWidgetItem,
-    QHeaderView, QMessageBox
-)
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
+from PyQt6.QtWidgets import (
+    QApplication, QComboBox, QDialog, QDialogButtonBox, QHeaderView,
+    QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
+    QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem,
+    QVBoxLayout, QWidget
+)
+
+
+class ServiceStatusDialog(QDialog):
+    def __init__(self, service: str, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(f"Estado y Log — {service}")
+        self.resize(780, 480)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(14, 14, 14, 14)
+        layout.setSpacing(10)
+
+        header = QLabel(f"Unidad systemd: <b>{service}</b>")
+        layout.addWidget(header)
+
+        self.output = QPlainTextEdit()
+        self.output.setReadOnly(True)
+        self.output.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        self.output.setFont(QFont("Monospace", 9))
+        layout.addWidget(self.output)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(self.reject)
+        buttons.accepted.connect(self.accept)
+        layout.addWidget(buttons)
+
+        self.cargar_detalle(service)
+
+    def cargar_detalle(self, service: str):
+        secciones = []
+
+        try:
+            res_status = subprocess.run(
+                ["systemctl", "status", service, "--no-pager", "--full"],
+                capture_output=True, text=True
+            )
+            estado_txt = (res_status.stdout or res_status.stderr).strip()
+            secciones.append(f"=== systemctl status {service} ===\n{estado_txt}")
+        except Exception as e:
+            secciones.append(f"=== systemctl status {service} ===\nError al consultar estado: {e}")
+
+        try:
+            res_log = subprocess.run(
+                ["journalctl", "-u", service, "-n", "40", "--no-pager", "--output=short-iso"],
+                capture_output=True, text=True
+            )
+            log_txt = (res_log.stdout or res_log.stderr).strip() or "(Sin entradas recientes en el journal)"
+            secciones.append(f"\n=== Últimas 40 líneas de journalctl -u {service} ===\n{log_txt}")
+        except Exception as e:
+            secciones.append(f"\n=== journalctl -u {service} ===\nError al leer logs: {e}")
+
+        self.output.setPlainText("\n".join(secciones))
+
 
 class SinergiaServiceManager(QMainWindow):
     def __init__(self):
         super().__init__()
+        self.modo_experto = False
         self.setWindowTitle("Sinergia Service Manager - Gestor de Servicios")
-        self.setFixedSize(720, 450)
+        self.setMinimumSize(760, 460)
+        self.resize(760, 460)
         self.init_ui()
         self.cargar_servicios()
 
@@ -27,23 +83,65 @@ class SinergiaServiceManager(QMainWindow):
         self.setCentralWidget(central_widget)
         layout = QVBoxLayout(central_widget)
         layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(10)
 
-        # Título
+        # Barra superior con título y botón Modo Experto
+        top_bar = QHBoxLayout()
+        top_bar.addStretch()
+
+        title_box = QVBoxLayout()
+        title_box.setSpacing(2)
         title = QLabel("⚙️ Gestor de Servicios de Sistema")
         title.setFont(QFont("Sans", 14, QFont.Weight.Bold))
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(title)
+        title_box.addWidget(title)
 
-        subtitle = QLabel("Administrá los servicios principales de Arch Linux fácilmente")
-        subtitle.setFont(QFont("Sans", 10))
-        subtitle.setStyleSheet("color: #888;")
-        subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(subtitle)
+        self.subtitle = QLabel("Administrá los servicios principales de Arch Linux fácilmente")
+        self.subtitle.setFont(QFont("Sans", 10))
+        self.subtitle.setStyleSheet("color: #888;")
+        self.subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        title_box.addWidget(self.subtitle)
+
+        top_bar.addLayout(title_box)
+        top_bar.addStretch()
+
+        self.btn_experto = QPushButton("🛠️ Modo Experto")
+        self.btn_experto.setCheckable(True)
+        self.btn_experto.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_experto.setToolTip("Mostrar todos los servicios systemd del sistema")
+        self.btn_experto.toggled.connect(self.toggle_modo_experto)
+        top_bar.addWidget(self.btn_experto, 0, Qt.AlignmentFlag.AlignTop)
+
+        layout.addLayout(top_bar)
+
+        # Barra de filtrado (buscador visible en Modo Experto + filtro rápido siempre disponible)
+        filter_bar = QHBoxLayout()
+        filter_bar.setSpacing(8)
+
+        self.search_input = QLineEdit()
+        self.search_input.setPlaceholderText("🔍 Filtrar servicios por nombre o descripción...")
+        self.search_input.setClearButtonEnabled(True)
+        self.search_input.textChanged.connect(self.aplicar_filtros)
+        self.search_input.setVisible(False)
+        filter_bar.addWidget(self.search_input, 1)
+
+        lbl_filtro = QLabel("Mostrar:")
+        filter_bar.addWidget(lbl_filtro)
+
+        self.cmb_filtro = QComboBox()
+        self.cmb_filtro.addItems(["Todos", "🟢 Solo activos", "🔒 Solo habilitados"])
+        self.cmb_filtro.currentIndexChanged.connect(self.aplicar_filtros)
+        filter_bar.addWidget(self.cmb_filtro)
+
+        layout.addLayout(filter_bar)
 
         # Tabla de servicios
         self.tabla = QTableWidget()
         self.tabla.setColumnCount(3)
         self.tabla.setHorizontalHeaderLabels(["Servicio", "Descripción", "Estado / Inicio"])
+        self.tabla.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.tabla.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.tabla.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.tabla.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         self.tabla.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.tabla.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
@@ -55,6 +153,10 @@ class SinergiaServiceManager(QMainWindow):
         btn_refresh = QPushButton("🔄 Actualizar")
         btn_refresh.clicked.connect(self.cargar_servicios)
         btn_layout.addWidget(btn_refresh)
+
+        btn_status = QPushButton("📋 Estado / Log")
+        btn_status.clicked.connect(self.ver_estado_log)
+        btn_layout.addWidget(btn_status)
 
         btn_start = QPushButton("▶️ Iniciar")
         btn_start.clicked.connect(lambda: self.ejecutar_accion("start"))
@@ -74,10 +176,48 @@ class SinergiaServiceManager(QMainWindow):
 
         layout.addLayout(btn_layout)
 
-    def obtener_gestor_pantalla(self):
+    def toggle_modo_experto(self, checked: bool):
+        self.modo_experto = checked
+        self.search_input.setVisible(checked)
+        if checked:
+            self.btn_experto.setText("👤 Modo Simple")
+            self.subtitle.setText("Modo Experto: todos los servicios systemd instalados en el sistema")
+            self.resize(880, 560)
+        else:
+            self.btn_experto.setText("🛠️ Modo Experto")
+            self.subtitle.setText("Administrá los servicios principales de Arch Linux fácilmente")
+            self.search_input.clear()
+            self.resize(760, 460)
+        self.cargar_servicios()
+
+    def aplicar_filtros(self):
+        texto = self.search_input.text().strip().lower() if self.modo_experto else ""
+        modo_filtro = self.cmb_filtro.currentIndex()  # 0: Todos, 1: Solo activos, 2: Solo habilitados
+
+        for row in range(self.tabla.rowCount()):
+            serv_item = self.tabla.item(row, 0)
+            desc_item = self.tabla.item(row, 1)
+            estado_item = self.tabla.item(row, 2)
+            if not serv_item or not desc_item or not estado_item:
+                continue
+
+            serv = serv_item.text().lower()
+            desc = desc_item.text().lower()
+            estado = estado_item.text()
+
+            coincide_texto = (not texto) or (texto in serv) or (texto in desc)
+            if modo_filtro == 1:
+                coincide_estado = "🟢 Activo" in estado
+            elif modo_filtro == 2:
+                coincide_estado = "🔒 Habilitado" in estado
+            else:
+                coincide_estado = True
+
+            self.tabla.setRowHidden(row, not (coincide_texto and coincide_estado))
+
+    def obtener_gestor_pantalla(self) -> str:
         """Detecta dinámicamente qué gestor de pantalla (DM) está activo o configurado."""
         try:
-            # 1. Intentar consultar directamente el alias global de systemd para el display-manager
             res = subprocess.run(
                 ["systemctl", "show", "display-manager.service", "--property=Id", "--value"],
                 capture_output=True, text=True, check=True
@@ -88,7 +228,6 @@ class SinergiaServiceManager(QMainWindow):
         except Exception:
             pass
 
-        # 2. Si falla, buscar cuál de los gestores comunes está habilitado o instalado
         candidatos = ["gdm.service", "sddm.service", "lightdm.service", "lxdm.service", "xdm.service"]
         for cand in candidatos:
             try:
@@ -98,61 +237,135 @@ class SinergiaServiceManager(QMainWindow):
             except Exception:
                 continue
 
-        # Por defecto si no encuentra ninguno
         return "sddm.service"
 
+    def _obtener_todos_los_servicios(self) -> list[tuple[str, str, bool, str]]:
+        """Obtiene todas las unidades .service instaladas junto con su descripción y estado."""
+        estados_inicio = {}
+        try:
+            res_files = subprocess.run(
+                ["systemctl", "list-unit-files", "--type=service", "--no-pager", "--no-legend"],
+                capture_output=True, text=True, check=True
+            )
+            for line in res_files.stdout.splitlines():
+                parts = line.split()
+                if len(parts) >= 2 and "@" not in parts[0]:
+                    estados_inicio[parts[0]] = parts[1]
+        except Exception:
+            pass
+
+        activos = {}
+        descripciones = {}
+        try:
+            res_units = subprocess.run(
+                ["systemctl", "list-units", "--type=service", "--all", "--no-pager", "--no-legend"],
+                capture_output=True, text=True, check=True
+            )
+            for line in res_units.stdout.splitlines():
+                clean = line.lstrip("● ").strip()
+                parts = clean.split(None, 4)
+                if len(parts) >= 4 and "@" not in parts[0]:
+                    unit = parts[0]
+                    activos[unit] = parts[2] == "active"
+                    descripciones[unit] = parts[4] if len(parts) == 5 else unit
+        except Exception:
+            pass
+
+        lista = []
+        for unit in sorted(estados_inicio.keys()):
+            desc = descripciones.get(unit, unit.removesuffix(".service"))
+            activo = activos.get(unit, False)
+            estado_init = estados_inicio.get(unit, "static")
+            lista.append((unit, desc, activo, estado_init))
+        return lista
+
     def cargar_servicios(self):
-        # Detectar dinámicamente el gestor de pantalla actual del entorno (GNOME, KDE, etc.)
-        dm_service = self.obtener_gestor_pantalla()
+        self.tabla.setRowCount(0)
 
-        # Definir los nombres amigables según el DM detectado
-        nombres_dm = {
-            "gdm.service": "Gestor de Sesión (GDM - GNOME)",
-            "sddm.service": "Gestor de Sesión (SDDM - KDE)",
-            "lightdm.service": "Gestor de Sesión (LightDM)",
-            "lxdm.service": "Gestor de Sesión (LXDM)"
+        if not self.modo_experto:
+            dm_service = self.obtener_gestor_pantalla()
+            nombres_dm = {
+                "gdm.service": "Gestor de Sesión (GDM - GNOME)",
+                "sddm.service": "Gestor de Sesión (SDDM - KDE)",
+                "lightdm.service": "Gestor de Sesión (LightDM)",
+                "lxdm.service": "Gestor de Sesión (LXDM)"
+            }
+            dm_desc = nombres_dm.get(dm_service, f"Gestor de Sesión ({dm_service})")
+
+            servicios_comunes = [
+                ("NetworkManager.service", "Gestor de Red"),
+                ("bluetooth.service", "Servicio Bluetooth"),
+                ("cups.service", "Sistema de Impresión (CUPS)"),
+                ("sshd.service", "Servidor SSH"),
+                (dm_service, dm_desc),
+                ("firewalld.service", "Firewall del Sistema")
+            ]
+
+            self.tabla.setRowCount(len(servicios_comunes))
+            for row, (service, desc) in enumerate(servicios_comunes):
+                res_active = subprocess.run(["systemctl", "is-active", service], capture_output=True, text=True)
+                activo = res_active.stdout.strip() == "active"
+
+                res_enabled = subprocess.run(["systemctl", "is-enabled", service], capture_output=True, text=True)
+                habilitado = res_enabled.stdout.strip() == "enabled"
+
+                estado_str = (
+                    f"{'🟢 Activo' if activo else '🔴 Detenido'}  |  "
+                    f"{'🔒 Habilitado' if habilitado else '🔓 Deshabilitado'}"
+                )
+                self.tabla.setItem(row, 0, QTableWidgetItem(service))
+                self.tabla.setItem(row, 1, QTableWidgetItem(desc))
+                self.tabla.setItem(row, 2, QTableWidgetItem(estado_str))
+
+            self.aplicar_filtros()
+            return
+
+        todos = self._obtener_todos_los_servicios()
+        self.tabla.setRowCount(len(todos))
+        etiquetas_inicio = {
+            "enabled": "🔒 Habilitado",
+            "disabled": "🔓 Deshabilitado",
+            "static": "📌 Estático",
+            "indirect": "🔗 Indirecto",
+            "masked": "🚫 Enmascarado",
         }
-        dm_desc = nombres_dm.get(dm_service, f"Gestor de Sesión ({dm_service})")
+        for row, (service, desc, activo, estado_init) in enumerate(todos):
+            init_txt = etiquetas_inicio.get(estado_init, f"⚙️ {estado_init}")
+            estado_str = f"{'🟢 Activo' if activo else '🔴 Detenido'}  |  {init_txt}"
+            self.tabla.setItem(row, 0, QTableWidgetItem(service))
+            self.tabla.setItem(row, 1, QTableWidgetItem(desc))
+            self.tabla.setItem(row, 2, QTableWidgetItem(estado_str))
 
-        # Servicios base + el DM detectado dinámicamente
-        servicios_comunes = [
-            ("NetworkManager.service", "Gestor de Red"),
-            ("bluetooth.service", "Servicio Bluetooth"),
-            ("cups.service", "Sistema de Impresión (CUPS)"),
-            ("sshd.service", "Servidor SSH"),
-            (dm_service, dm_desc),
-            ("firewalld.service", "Firewall del Sistema")
-        ]
+        self.aplicar_filtros()
 
-        self.tabla.setRowCount(len(servicios_comunes))
-        for row, (service, desc) in enumerate(servicios_comunes):
-            # Obtener estado activo
-            res_active = subprocess.run(["systemctl", "is-active", service], capture_output=True, text=True)
-            val_active = res_active.stdout.strip()
-            activo = val_active == "active"
-
-            # Obtener estado enabled
-            res_enabled = subprocess.run(["systemctl", "is-enabled", service], capture_output=True, text=True)
-            val_enabled = res_enabled.stdout.strip()
-            habilitado = val_enabled == "enabled"
-
-            estado_str = f"{'🟢 Activo' if activo else '🔴 Detenido'}  |  {'🔒 Habilitado' if habilitado else '🔓 Deshabilitado'}"
-
-            item_serv = QTableWidgetItem(service)
-            item_desc = QTableWidgetItem(desc)
-            item_estado = QTableWidgetItem(estado_str)
-
-            self.tabla.setItem(row, 0, item_serv)
-            self.tabla.setItem(row, 1, item_desc)
-            self.tabla.setItem(row, 2, item_estado)
-
-    def ejecutar_accion(self, accion):
+    def ver_estado_log(self):
         fila = self.tabla.currentRow()
         if fila < 0:
             QMessageBox.warning(self, "Selección requerida", "Por favor, seleccioná un servicio de la lista.")
             return
 
         service = self.tabla.item(fila, 0).text()
+        dlg = ServiceStatusDialog(service, self)
+        dlg.exec()
+
+    def ejecutar_accion(self, accion: str):
+        fila = self.tabla.currentRow()
+        if fila < 0:
+            QMessageBox.warning(self, "Selección requerida", "Por favor, seleccioná un servicio de la lista.")
+            return
+
+        service = self.tabla.item(fila, 0).text()
+
+        if self.modo_experto and accion in ("stop", "disable"):
+            resp = QMessageBox.question(
+                self,
+                "Confirmar acción en Modo Experto",
+                f"¿Seguro que querés ejecutar '{accion}' sobre '{service}'?\n\n"
+                "Detener o deshabilitar servicios esenciales puede afectar la sesión o el sistema.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            )
+            if resp != QMessageBox.StandardButton.Yes:
+                return
 
         if accion == "start":
             cmd = ["pkexec", "systemctl", "start", service]
@@ -162,9 +375,11 @@ class SinergiaServiceManager(QMainWindow):
             cmd = ["pkexec", "systemctl", "enable", "--now", service]
         elif accion == "disable":
             cmd = ["pkexec", "systemctl", "disable", service]
+        else:
+            return
 
         try:
-            resultado = subprocess.run(cmd, capture_output=True, text=True, check=True)
+            subprocess.run(cmd, capture_output=True, text=True, check=True)
             time.sleep(0.5)
             self.cargar_servicios()
         except subprocess.CalledProcessError as e:
@@ -173,6 +388,7 @@ class SinergiaServiceManager(QMainWindow):
                 "Error",
                 f"No se pudo ejecutar la acción '{accion}' en {service}.\n\nDetalle:\n{e.stderr.strip()}"
             )
+
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)

@@ -1,7 +1,7 @@
 # Maintainer: Nacho-Telmo <sinergia.comunidad.linuxera@gmail.com>
 pkgname=sinergia-ytdlp-gui
 pkgver=1.0.0
-pkgrel=4
+pkgrel=5
 pkgdesc="Interfaz gráfica en PyQt6 para yt-dlp desarrollada para Sinergia Comunidad Linuxera"
 arch=('any')
 url="https://github.com/Nacho-Telmo/sinergia-repo"
@@ -9,11 +9,14 @@ license=('GPL3')
 depends=('python' 'python-pyqt6' 'yt-dlp')
 optdepends=('ffmpeg: necesario para conversión y mezcla de formatos de audio/video')
 source=('main.py'
-        'sinergia-ytdlp-gui.desktop')
+        'sinergia-ytdlp-gui.desktop'
+        'logo.svg')
 sha256sums=('SKIP'
+            'SKIP'
             'SKIP')
 
 package() {
     install -Dm755 "${srcdir}/main.py" "${pkgdir}/usr/bin/sinergia-ytdlp-gui"
     install -Dm644 "${srcdir}/sinergia-ytdlp-gui.desktop" "${pkgdir}/usr/share/applications/sinergia-ytdlp-gui.desktop"
+    install -Dm644 "${srcdir}/logo.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/sinergia-ytdlp-gui.svg"
 }

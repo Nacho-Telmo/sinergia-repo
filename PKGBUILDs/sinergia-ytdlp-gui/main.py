@@ -3,7 +3,6 @@ import html
 import json
 import re
 import sys
-import urllib.parse
 import urllib.request
 from PyQt6.QtCore import QDir, QProcess, QThread, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
@@ -55,7 +54,6 @@ class SpotifyPlaylistWorker(QThread):
         tracks: list[str] = []
         playlist_name = f"Spotify Playlist ({self.playlist_id})"
 
-        # 1. Intentar leer el embed público de Spotify (suele incluir JSON con tracks)
         try:
             embed_url = f"https://open.spotify.com/embed/playlist/{self.playlist_id}"
             req = urllib.request.Request(embed_url, headers=headers)
@@ -75,7 +73,6 @@ class SpotifyPlaylistWorker(QThread):
                     playlist_name = html.unescape(title_match.group(1)).strip()
 
             if not tracks:
-                # Fallback regex sobre título y artistas si cambia la estructura del JSON
                 song_titles = re.findall(r'"name"\s*:\s*"([^"]+)"', raw_html)
                 if song_titles:
                     for t in song_titles[:100]:
@@ -86,7 +83,6 @@ class SpotifyPlaylistWorker(QThread):
             self.tracks_ready.emit(playlist_name, [], f"No se pudo leer la lista de Spotify: {e}")
             return
 
-        # Deduplicar preservando orden
         seen = set()
         unique_tracks = []
         for item in tracks:
@@ -107,7 +103,6 @@ class SpotifyPlaylistWorker(QThread):
 
     def _collect_tracks_from_json(self, node, out: list[str]):
         if isinstance(node, dict):
-            # Estructura típica de trackList en embed
             if "trackList" in node and isinstance(node["trackList"], list):
                 for item in node["trackList"]:
                     if isinstance(item, dict):
@@ -453,6 +448,7 @@ class SinergiaYTDLPWindow(QWidget):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    app.setDesktopFileName("sinergia-ytdlp-gui")
     window = SinergiaYTDLPWindow()
     window.show()
     sys.exit(app.exec())

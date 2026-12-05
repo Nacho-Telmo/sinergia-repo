@@ -3,6 +3,7 @@ Name=Sinergia YT-DLP Manager
 Comment=Interfaz gráfica avanzada para yt-dlp
 Exec=sinergia-ytdlp-gui
 Icon=sinergia-ytdlp-gui
+StartupWMClass=sinergia-ytdlp-gui
 Terminal=false
 Type=Application
 Categories=AudioVideo;Network;Qt;

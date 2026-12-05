@@ -1,12 +1,73 @@
 from textual.app import App, ComposeResult
+from textual.command import DiscoveryHit, Hit, Hits, Provider
 from textual.containers import Container, Horizontal, Vertical
-from textual.widgets import Header, Footer, Static, ProgressBar, DataTable
+from textual.widgets import DataTable, Footer, ProgressBar, Static
 import psutil
 import signal
 import sys
 import time
 
+
+class CastellanoComandosProvider(Provider):
+    """Comandos en castellano visibles al abrir la paleta y al filtrar."""
+
+    async def discover(self) -> Hits:
+        app = self.app
+        for titulo, ayuda, callback in self._comandos(app):
+            yield DiscoveryHit(titulo, callback, help=ayuda)
+
+    async def search(self, query: str) -> Hits:
+        matcher = self.matcher(query)
+        app = self.app
+        for titulo, ayuda, callback in self._comandos(app):
+            puntaje = matcher.match(f"{titulo} {ayuda}")
+            if puntaje > 0:
+                yield Hit(puntaje, matcher.highlight(titulo), callback, help=ayuda)
+
+    @staticmethod
+    def _comandos(app: App):
+        return [
+            (
+                "Teclas",
+                "Mostrar ayuda del widget enfocado y resumen de teclas disponibles",
+                lambda: app.run_action("show_help_panel"),
+            ),
+            (
+                "Maximizar",
+                "Maximizar o restaurar el panel enfocado",
+                lambda: app.run_action("maximize"),
+            ),
+            (
+                "Salir",
+                "Cerrar Sinergia Top inmediatamente",
+                app.action_quit,
+            ),
+            (
+                "Captura de pantalla",
+                "Guardar una captura SVG de la pantalla actual",
+                lambda: app.run_action("screenshot"),
+            ),
+            (
+                "Tema",
+                "Cambiar el tema visual actual",
+                lambda: app.run_action("theme"),
+            ),
+            (
+                "Actualizar métricas",
+                "Forzar una lectura inmediata de CPU, RAM, red y procesos",
+                app.update_metrics,
+            ),
+        ]
+
+
 class SinergiaTopApp(App):
+    TITLE = "Sinergia Top"
+    SUB_TITLE = "Monitor del sistema en tiempo real"
+    COMMANDS = App.COMMANDS | {CastellanoComandosProvider}
+
+    COMMAND_PALETTE_BINDING_DESCRIPTION = "Menú / Paleta"
+    HELP_BINDING_DESCRIPTION = "Ayuda"
+
     CSS = """
     Screen {
         background: #1e1e2e;
@@ -122,21 +183,21 @@ class SinergiaTopApp(App):
     def compose(self) -> ComposeResult:
         with Vertical(id="header-container"):
             yield Static("Sinergia Top", id="title")
-            self.uptime_label = Static("Uptime: --", id="subtitle-uptime")
+            self.uptime_label = Static("Tiempo activo: --", id="subtitle-uptime")
             yield self.uptime_label
 
         with Container():
             with Horizontal(id="main-top-split"):
                 with Container(id="cpu-box"):
-                    yield Static("[bold #89b4fa]CPU CORES & TEMP[/]")
-                    self.cpu_info_label = Static("Global: 0.0% | Temp: -- °C")
+                    yield Static("[bold #89b4fa]NÚCLEOS CPU Y TEMP.[/]")
+                    self.cpu_info_label = Static("Global: 0.0% | Temp.: -- °C")
                     yield self.cpu_info_label
                     with Vertical(id="cores-container"):
                         pass
 
                 with Vertical(id="right-column"):
                     with Container(classes="box", id="ram-box"):
-                        yield Static("[bold #a6e3a1]RAM & SWAP USAGE[/]")
+                        yield Static("[bold #a6e3a1]USO DE RAM Y SWAP[/]")
                         self.ram_label = Static("RAM: 0.0 GB / 0.0 GB (0%)")
                         self.ram_bar = ProgressBar(total=100, show_eta=False)
                         self.swap_label = Static("SWAP: 0.0 GB / 0.0 GB (0%)")
@@ -147,7 +208,7 @@ class SinergiaTopApp(App):
                         yield self.swap_bar
 
                     with Container(classes="box", id="net-box"):
-                        yield Static("[bold #f9e2af]NETWORK I/O[/]")
+                        yield Static("[bold #f9e2af]RED (ENTRADA / SALIDA)[/]")
                         self.net_up = Static("↑ 0.0 KB/s")
                         self.net_down = Static("↓ 0.0 KB/s")
                         yield self.net_up
@@ -159,11 +220,10 @@ class SinergiaTopApp(App):
         yield Footer()
 
     def on_mount(self) -> None:
-        self.table.add_columns("PID", "USER", "NAME", "%CPU", "%MEM")
+        self.table.add_columns("PID", "USUARIO", "NOMBRE", "%CPU", "%MEM")
         self.prev_net = psutil.net_io_counters()
         self.boot_time = psutil.boot_time()
 
-        # Inicializar llamadas de CPU de psutil para evitar picos iniciales
         psutil.cpu_percent(interval=None, percpu=True)
 
         num_cores = psutil.cpu_count(logical=True) or 4
@@ -171,13 +231,12 @@ class SinergiaTopApp(App):
 
         cores_container = self.query_one("#cores-container", Vertical)
         for i in range(num_cores):
-            label = Static(f"C{i:2d}", classes="core-label")
+            label = Static(f"N{i:2d}", classes="core-label")
             bar = ProgressBar(total=100, show_eta=False)
             row = Horizontal(label, bar, classes="core-row")
             cores_container.mount(row)
             self.core_bars.append(bar)
 
-        # Pre-cachear procesos para evitar bloqueo de CPU en el primer ciclo
         for p in psutil.process_iter(['pid', 'username', 'name']):
             try:
                 p.cpu_percent(interval=None)
@@ -191,7 +250,7 @@ class SinergiaTopApp(App):
             uptime_seconds = time.time() - self.boot_time
             hours = int(uptime_seconds // 3600)
             minutes = int((uptime_seconds % 3600) // 60)
-            self.uptime_label.update(f"Uptime: {hours}h {minutes}m encendido")
+            self.uptime_label.update(f"Tiempo activo: {hours}h {minutes}m")
 
             cpu_percents = psutil.cpu_percent(interval=None, percpu=True)
             global_cpu = sum(cpu_percents) / len(cpu_percents) if cpu_percents else 0.0
@@ -200,19 +259,19 @@ class SinergiaTopApp(App):
                 if i < len(self.core_bars):
                     self.core_bars[i].progress = pct
 
-            cpu_temp_str = "N/A"
+            cpu_temp_str = "N/D"
             temps = psutil.sensors_temperatures()
             if temps:
                 for name in ['coretemp', 'k10temp', 'acpitz', 'cpu_thermal']:
                     if name in temps and temps[name]:
                         cpu_temp_str = f"{temps[name][0].current:.1f}°C"
                         break
-                if cpu_temp_str == "N/A":
+                if cpu_temp_str == "N/D":
                     first_sensor = list(temps.values())[0]
                     if first_sensor:
                         cpu_temp_str = f"{first_sensor[0].current:.1f}°C"
 
-            self.cpu_info_label.update(f"Global: {global_cpu:.1f}% | Temp: {cpu_temp_str}")
+            self.cpu_info_label.update(f"Global: {global_cpu:.1f}% | Temp.: {cpu_temp_str}")
 
             ram = psutil.virtual_memory()
             self.ram_label.update(f"RAM: {ram.used / (1024**3):.2f} / {ram.total / (1024**3):.2f} GB ({ram.percent}%)")
@@ -233,7 +292,6 @@ class SinergiaTopApp(App):
             self.net_up.update(f"↑ {sent:.1f} KB/s")
             self.net_down.update(f"↓ {recv:.1f} KB/s")
 
-            # Optimización de lectura de procesos segura y ligera
             processes = []
             for p in psutil.process_iter(['pid', 'username', 'name', 'memory_percent']):
                 try:

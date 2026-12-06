@@ -625,6 +625,7 @@ class SinergiaAURWindow(QMainWindow):
 if __name__ == "__main__":
     QApplication.setStyle("Fusion")
     app = QApplication(sys.argv)
+    app.setDesktopFileName("sinergia-aur-helper")
     window = SinergiaAURWindow()
     window.show()
     sys.exit(app.exec())

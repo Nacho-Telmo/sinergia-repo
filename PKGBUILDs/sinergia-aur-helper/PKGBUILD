@@ -1,17 +1,19 @@
 # Maintainer: Nacho <sinergia@comunidad.linuxera>
 pkgname=sinergia-aur-helper
 pkgver=1.0.0
-pkgrel=3
+pkgrel=4
 pkgdesc="Asistente gráfico en PyQt6 para buscar, inspeccionar y gestionar paquetes de AUR"
 arch=('any')
 url="https://github.com/Nacho-Telmo/sinergia-aur-helper"
-license=('MIT')
+license=('GPL-3.0-or-later')
 depends=('python' 'python-pyqt6')
 optdepends=('yay: para instalación automática de paquetes AUR'
             'paru: asistente AUR alternativo')
 source=('main.py'
-        'sinergia-aur-helper.desktop')
+        'sinergia-aur-helper.desktop'
+        'logo.svg')
 sha256sums=('SKIP'
+            'SKIP'
             'SKIP')
 
 package() {
@@ -21,6 +23,7 @@ package() {
     install -dm755 "$pkgdir/usr/bin"
     install -dm755 "$pkgdir/usr/share/sinergia-aur-helper"
     install -dm755 "$pkgdir/usr/share/applications"
+    install -dm755 "$pkgdir/usr/share/icons/hicolor/scalable/apps"
 
     # Copiar el script principal de Python
     install -m644 main.py "$pkgdir/usr/share/sinergia-aur-helper/"
@@ -30,6 +33,7 @@ package() {
     echo 'exec python /usr/share/sinergia-aur-helper/main.py "$@"' >> "$pkgdir/usr/bin/sinergia-aur-helper"
     chmod +x "$pkgdir/usr/bin/sinergia-aur-helper"
 
-    # Instalar el acceso directo del menú
+    # Instalar el acceso directo del menú y el ícono escalable
     install -m644 sinergia-aur-helper.desktop "$pkgdir/usr/share/applications/"
+    install -m644 logo.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/sinergia-aur-helper.svg"
 }

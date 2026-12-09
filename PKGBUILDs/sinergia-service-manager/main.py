@@ -239,6 +239,32 @@ class SinergiaServiceManager(QMainWindow):
 
         return "sddm.service"
 
+    def obtener_servicio_firewall(self) -> tuple[str, str]:
+        """Detecta qué servicio de cortafuegos está activo, habilitado o disponible."""
+        candidatos = [
+            ("ufw.service", "Firewall del Sistema (UFW)"),
+            ("firewalld.service", "Firewall del Sistema (firewalld)"),
+            ("nftables.service", "Firewall del Sistema (nftables)"),
+            ("iptables.service", "Firewall del Sistema (iptables)"),
+        ]
+
+        for unit, desc in candidatos:
+            res = subprocess.run(["systemctl", "is-active", unit], capture_output=True, text=True)
+            if res.stdout.strip() == "active":
+                return unit, desc
+
+        for unit, desc in candidatos:
+            res = subprocess.run(["systemctl", "is-enabled", unit], capture_output=True, text=True)
+            if res.stdout.strip() in {"enabled", "enabled-runtime"}:
+                return unit, desc
+
+        for unit, desc in candidatos:
+            res = subprocess.run(["systemctl", "cat", unit], capture_output=True, text=True)
+            if res.returncode == 0:
+                return unit, desc
+
+        return "firewalld.service", "Firewall del Sistema"
+
     def _obtener_todos_los_servicios(self) -> list[tuple[str, str, bool, str]]:
         """Obtiene todas las unidades .service instaladas junto con su descripción y estado."""
         estados_inicio = {}
@@ -291,6 +317,7 @@ class SinergiaServiceManager(QMainWindow):
                 "lxdm.service": "Gestor de Sesión (LXDM)"
             }
             dm_desc = nombres_dm.get(dm_service, f"Gestor de Sesión ({dm_service})")
+            fw_service, fw_desc = self.obtener_servicio_firewall()
 
             servicios_comunes = [
                 ("NetworkManager.service", "Gestor de Red"),
@@ -298,7 +325,7 @@ class SinergiaServiceManager(QMainWindow):
                 ("cups.service", "Sistema de Impresión (CUPS)"),
                 ("sshd.service", "Servidor SSH"),
                 (dm_service, dm_desc),
-                ("firewalld.service", "Firewall del Sistema")
+                (fw_service, fw_desc),
             ]
 
             self.tabla.setRowCount(len(servicios_comunes))
@@ -307,7 +334,7 @@ class SinergiaServiceManager(QMainWindow):
                 activo = res_active.stdout.strip() == "active"
 
                 res_enabled = subprocess.run(["systemctl", "is-enabled", service], capture_output=True, text=True)
-                habilitado = res_enabled.stdout.strip() == "enabled"
+                habilitado = res_enabled.stdout.strip() in {"enabled", "enabled-runtime"}
 
                 estado_str = (
                     f"{'🟢 Activo' if activo else '🔴 Detenido'}  |  "
@@ -395,3 +422,6 @@ if __name__ == "__main__":
     window = SinergiaServiceManager()
     window.show()
     sys.exit(app.exec())
+```[cite: 7]
+
+¿Ya te muestra bien el cortafuegos en tu sesión de XFCE con este cambio?

@@ -648,12 +648,3 @@ if __name__ == "__main__":
     window = SinergiaAURWindow()
     window.show()
     sys.exit(app.exec())
-```[cite: 6]
-
-Para compilarlo y subirlo una vez que actualices `pkgrel` en el `PKGBUILD` de `sinergia-aur-helper`:
-
-```bash
-cd ~/sinergia-repo/PKGBUILDs/sinergia-aur-helper
-python3 -m py_compile main.py
-makepkg -f --skipchecksums
-cd ~/sinergia-repo && ./actualizar.sh sinergia-aur-helper

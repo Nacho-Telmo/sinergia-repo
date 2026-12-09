@@ -1,5 +1,6 @@
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -541,31 +542,36 @@ class SinergiaAURWindow(QMainWindow):
         self.pkgbuild_text.setPlainText(content)
 
     def run_in_terminal(self, command_args: list[str]) -> subprocess.Popen | None:
-        desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
+        cmd_str = shlex.join(command_args)
 
-        builders = {
-            "xfce4-terminal": lambda args: ["xfce4-terminal", "-e"] + args,
-            "gnome-terminal": lambda args: ["gnome-terminal", "--"] + args,
-            "ptyxis": lambda args: ["ptyxis", "--"] + args,
-            "kgx": lambda args: ["kgx", "--"] + args,
-            "konsole": lambda args: ["konsole", "-e"] + args,
-            "alacritty": lambda args: ["alacritty", "-e"] + args,
-            "kitty": lambda args: ["kitty"] + args,
-            "xterm": lambda args: ["xterm", "-e"] + args,
-        }
-
-        if "XFCE" in desktop:
-            preferred = ["xfce4-terminal", "gnome-terminal", "ptyxis", "kgx", "konsole", "alacritty", "kitty", "xterm"]
-        elif "GNOME" in desktop:
-            preferred = ["gnome-terminal", "ptyxis", "kgx", "xfce4-terminal", "konsole", "alacritty", "kitty", "xterm"]
-        else:
-            preferred = ["konsole", "xfce4-terminal", "gnome-terminal", "ptyxis", "kgx", "alacritty", "kitty", "xterm"]
-
-        for term in preferred:
-            builder = builders.get(term)
-            if builder and shutil.which(term):
+        for launcher in ("xdg-terminal-exec", os.environ.get("TERMINAL", "")):
+            if launcher and shutil.which(launcher):
                 try:
-                    return subprocess.Popen(builder(command_args))
+                    return subprocess.Popen([launcher] + command_args)
+                except Exception:
+                    pass
+
+        candidates = [
+            ("xfce4-terminal", ["xfce4-terminal", "-e", cmd_str]),
+            ("gnome-terminal", ["gnome-terminal", "--"] + command_args),
+            ("ptyxis", ["ptyxis", "--"] + command_args),
+            ("kgx", ["kgx", "--"] + command_args),
+            ("konsole", ["konsole", "-e"] + command_args),
+            ("alacritty", ["alacritty", "-e"] + command_args),
+            ("kitty", ["kitty"] + command_args),
+            ("foot", ["foot"] + command_args),
+            ("wezterm", ["wezterm", "start", "--"] + command_args),
+            ("tilix", ["tilix", "-e", cmd_str]),
+            ("terminator", ["terminator", "-x", cmd_str]),
+            ("mate-terminal", ["mate-terminal", "-e", cmd_str]),
+            ("lxterminal", ["lxterminal", "-e", cmd_str]),
+            ("xterm", ["xterm", "-e", cmd_str]),
+        ]
+
+        for term, argv in candidates:
+            if shutil.which(term):
+                try:
+                    return subprocess.Popen(argv)
                 except Exception as e:
                     QMessageBox.critical(self, "Error", f"No se pudo abrir la terminal ({term}): {e}")
                     return None
@@ -642,3 +648,12 @@ if __name__ == "__main__":
     window = SinergiaAURWindow()
     window.show()
     sys.exit(app.exec())
+```[cite: 6]
+
+Para compilarlo y subirlo una vez que actualices `pkgrel` en el `PKGBUILD` de `sinergia-aur-helper`:
+
+```bash
+cd ~/sinergia-repo/PKGBUILDs/sinergia-aur-helper
+python3 -m py_compile main.py
+makepkg -f --skipchecksums
+cd ~/sinergia-repo && ./actualizar.sh sinergia-aur-helper

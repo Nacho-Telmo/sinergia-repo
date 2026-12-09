@@ -422,6 +422,3 @@ if __name__ == "__main__":
     window = SinergiaServiceManager()
     window.show()
     sys.exit(app.exec())
-```[cite: 7]
-
-¿Ya te muestra bien el cortafuegos en tu sesión de XFCE con este cambio?

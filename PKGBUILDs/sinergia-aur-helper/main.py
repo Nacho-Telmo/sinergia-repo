@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -540,17 +541,29 @@ class SinergiaAURWindow(QMainWindow):
         self.pkgbuild_text.setPlainText(content)
 
     def run_in_terminal(self, command_args: list[str]) -> subprocess.Popen | None:
-        terminals = [
-            ("konsole", lambda args: ["konsole", "-e"] + args),
-            ("xfce4-terminal", lambda args: ["xfce4-terminal", "-e"] + args),
-            ("alacritty", lambda args: ["alacritty", "-e"] + args),
-            ("kitty", lambda args: ["kitty"] + args),
-            ("gnome-terminal", lambda args: ["gnome-terminal", "--"] + args),
-            ("xterm", lambda args: ["xterm", "-e"] + args),
-        ]
+        desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
 
-        for term, builder in terminals:
-            if shutil.which(term):
+        builders = {
+            "xfce4-terminal": lambda args: ["xfce4-terminal", "-e"] + args,
+            "gnome-terminal": lambda args: ["gnome-terminal", "--"] + args,
+            "ptyxis": lambda args: ["ptyxis", "--"] + args,
+            "kgx": lambda args: ["kgx", "--"] + args,
+            "konsole": lambda args: ["konsole", "-e"] + args,
+            "alacritty": lambda args: ["alacritty", "-e"] + args,
+            "kitty": lambda args: ["kitty"] + args,
+            "xterm": lambda args: ["xterm", "-e"] + args,
+        }
+
+        if "XFCE" in desktop:
+            preferred = ["xfce4-terminal", "gnome-terminal", "ptyxis", "kgx", "konsole", "alacritty", "kitty", "xterm"]
+        elif "GNOME" in desktop:
+            preferred = ["gnome-terminal", "ptyxis", "kgx", "xfce4-terminal", "konsole", "alacritty", "kitty", "xterm"]
+        else:
+            preferred = ["konsole", "xfce4-terminal", "gnome-terminal", "ptyxis", "kgx", "alacritty", "kitty", "xterm"]
+
+        for term in preferred:
+            builder = builders.get(term)
+            if builder and shutil.which(term):
                 try:
                     return subprocess.Popen(builder(command_args))
                 except Exception as e:

@@ -1,129 +1,184 @@
 #!/usr/bin/env python3
-import sys
 import os
-import subprocess
+from pathlib import Path
 import re
-from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout,
-                             QPushButton, QFileDialog, QComboBox, QProgressBar,
-                             QLabel, QMessageBox)
-from PyQt6.QtCore import QThread, pyqtSignal, Qt
+import subprocess
+import sys
+from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+ICON_CANDIDATES = [
+    Path("/usr/share/sinergia-dd-burner/logo.svg"),
+    Path("/usr/share/icons/hicolor/scalable/apps/sinergia-dd-burner.svg"),
+    Path("/usr/share/icons/hicolor/128x128/apps/sinergia-dd-burner.png"),
+    Path("/usr/share/pixmaps/sinergia-dd-burner.svg"),
+    Path("/usr/share/pixmaps/sinergia-dd-burner.png"),
+    Path(__file__).resolve().parent / "logo.svg",
+    Path(__file__).resolve().parent / "sinergia-dd-burner.svg",
+    Path(__file__).resolve().parent / "sinergia-dd-burner.png",
+]
+
+
+def load_burner_icon() -> QIcon:
+  for candidate in ICON_CANDIDATES:
+    if candidate.exists():
+      icon = QIcon(str(candidate))
+      if not icon.isNull():
+        return icon
+  return QIcon()
 
 
 class BurnWorker(QThread):
-    progress_changed = pyqtSignal(int)
-    status_changed = pyqtSignal(str)
-    finished = pyqtSignal(bool, str)
+  progress_changed = pyqtSignal(int)
+  status_changed = pyqtSignal(str)
+  finished = pyqtSignal(bool, str)
 
-    def __init__(self, iso_path, drive_path):
-        super().__init__()
-        self.iso_path = iso_path
-        self.drive_path = drive_path
+  def __init__(self, iso_path, drive_path):
+    super().__init__()
+    self.iso_path = iso_path
+    self.drive_path = drive_path
 
-    def run(self):
-        try:
-            total_size = os.path.getsize(self.iso_path)
+  def run(self):
+    try:
+      total_size = os.path.getsize(self.iso_path)
 
-            # Usamos pkexec para pedir permisos de root de forma gráfica y nativa.
-            # bs=4M y oflag=sync garantizan velocidad y escritura física real.
-            cmd = ["pkexec", "dd", f"if={self.iso_path}", f"of={self.drive_path}", "bs=4M", "status=progress", "oflag=sync"]
+      # Usamos pkexec para pedir permisos de root de forma gráfica y nativa.
+      # bs=4M y oflag=sync garantizan velocidad y escritura física real.
+      cmd = [
+          "pkexec",
+          "dd",
+          f"if={self.iso_path}",
+          f"of={self.drive_path}",
+          "bs=4M",
+          "status=progress",
+          "oflag=sync",
+      ]
 
-            process = subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True, bufsize=1)
+      process = subprocess.Popen(
+          cmd, stderr=subprocess.PIPE, text=True, bufsize=1
+      )
 
-            while True:
-                line = process.stderr.readline()
-                if not line and process.poll() is not None:
-                    break
+      while True:
+        line = process.stderr.readline()
+        if not line and process.poll() is not None:
+          break
 
-                # Expresión regular para capturar bytes y velocidad intermitente de dd
-                match = re.search(r'(\d+)\s+bytes', line)
-                if match:
-                    bytes_copied = int(match.group(1))
-                    percentage = int((bytes_copied / total_size) * 100)
-                    self.progress_changed.emit(min(percentage, 100))
+        # Expresión regular para capturar bytes y velocidad intermitente de dd
+        match = re.search(r"(\d+)\s+bytes", line)
+        if match:
+          bytes_copied = int(match.group(1))
+          percentage = int((bytes_copied / total_size) * 100)
+          self.progress_changed.emit(min(percentage, 100))
 
-                    # Intentar extraer velocidad si está disponible en la línea
-                    vel_match = re.search(r',\s+([^,]+)$', line.strip())
-                    if vel_match:
-                        self.status_changed.emit(f"Escribiendo a {vel_match.group(1)}")
+          # Intentar extraer velocidad si está disponible en la línea
+          vel_match = re.search(r",\s+([^,]+)$", line.strip())
+          if vel_match:
+            self.status_changed.emit(f"Escribiendo a {vel_match.group(1)}")
 
-            if process.returncode == 0:
-                self.finished.emit(True, "¡Imagen quemada con éxito! Ya podés retirar el pendrive.")
-            elif process.returncode == 127:
-                self.finished.emit(False, "Autenticación denegada o pkexec no disponible.")
-            else:
-                self.finished.emit(False, f"El proceso falló con código de salida: {process.returncode}")
+      if process.returncode == 0:
+        self.finished.emit(
+            True, "¡Imagen quemada con éxito! Ya podés retirar el pendrive."
+        )
+      elif process.returncode == 127:
+        self.finished.emit(
+            False, "Autenticación denegada o pkexec no disponible."
+        )
+      else:
+        self.finished.emit(
+            False,
+            f"El proceso falló con código de salida: {process.returncode}",
+        )
 
-        except Exception as e:
-            self.finished.emit(False, str(e))
+    except Exception as e:
+      self.finished.emit(False, str(e))
 
 
 class DDBurnerPro(QWidget):
-    def __init__(self):
-        super().__init__()
-        self.iso_path = ""
-        self.init_ui()
-        self.apply_styles()
 
-    def init_ui(self):
-        self.setWindowTitle("Sinergia DD Burner")
-        self.setFixedSize(450, 280)
+  def __init__(self, app_icon: QIcon | None = None):
+    super().__init__()
+    self.iso_path = ""
+    self.setProperty("class", "sinergia-dd-burner")
 
-        layout = QVBoxLayout()
-        layout.setSpacing(15)
-        layout.setContentsMargins(20, 20, 20, 20)
+    icon = app_icon if (app_icon and not app_icon.isNull()) else load_burner_icon()
+    if not icon.isNull():
+      self.setWindowIcon(icon)
 
-        # SECCIÓN ISO
-        lbl_iso_title = QLabel("Archivo de Imagen (ISO/IMG):")
-        lbl_iso_title.setObjectName("SectionTitle")
-        layout.addWidget(lbl_iso_title)
+    self.init_ui()
+    self.apply_styles()
 
-        iso_row = QHBoxLayout()
-        self.btn_iso = QPushButton("Seleccionar ISO")
-        self.btn_iso.clicked.connect(self.select_iso)
-        self.lbl_iso_name = QLabel("Ninguna imagen seleccionada")
-        self.lbl_iso_name.setWordWrap(True)
-        iso_row.addWidget(self.btn_iso)
-        iso_row.addWidget(self.lbl_iso_name, 1)
-        layout.addLayout(iso_row)
+  def init_ui(self):
+    self.setWindowTitle("Sinergia DD Burner")
+    self.setFixedSize(450, 280)
 
-        # SECCIÓN PENDRIVE
-        lbl_drive_title = QLabel("Dispositivo de Destino:")
-        lbl_drive_title.setObjectName("SectionTitle")
-        layout.addWidget(lbl_drive_title)
+    layout = QVBoxLayout()
+    layout.setSpacing(15)
+    layout.setContentsMargins(20, 20, 20, 20)
 
-        drive_row = QHBoxLayout()
-        self.combo_drives = QComboBox()
-        self.btn_refresh = QPushButton("⟳")
-        self.btn_refresh.setToolTip("Refrescar lista de unidades")
-        self.btn_refresh.setFixedWidth(40)
-        self.btn_refresh.clicked.connect(self.refresh_drives)
+    # SECCIÓN ISO
+    lbl_iso_title = QLabel("Archivo de Imagen (ISO/IMG):")
+    lbl_iso_title.setObjectName("SectionTitle")
+    layout.addWidget(lbl_iso_title)
 
-        drive_row.addWidget(self.combo_drives, 1)
-        drive_row.addWidget(self.btn_refresh)
-        layout.addLayout(drive_row)
+    iso_row = QHBoxLayout()
+    self.btn_iso = QPushButton("Seleccionar ISO")
+    self.btn_iso.clicked.connect(self.select_iso)
+    self.lbl_iso_name = QLabel("Ninguna imagen seleccionada")
+    self.lbl_iso_name.setWordWrap(True)
+    iso_row.addWidget(self.btn_iso)
+    iso_row.addWidget(self.lbl_iso_name, 1)
+    layout.addLayout(iso_row)
 
-        # PROGRESO
-        self.progress_bar = QProgressBar()
-        self.progress_bar.setValue(0)
-        self.progress_bar.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(self.progress_bar)
+    # SECCIÓN PENDRIVE
+    lbl_drive_title = QLabel("Dispositivo de Destino:")
+    lbl_drive_title.setObjectName("SectionTitle")
+    layout.addWidget(lbl_drive_title)
 
-        self.lbl_status = QLabel("Estado: Esperando inicio...")
-        self.lbl_status.setObjectName("StatusLabel")
-        layout.addWidget(self.lbl_status)
+    drive_row = QHBoxLayout()
+    self.combo_drives = QComboBox()
+    self.btn_refresh = QPushButton("⟳")
+    self.btn_refresh.setToolTip("Refrescar lista de unidades")
+    self.btn_refresh.setFixedWidth(40)
+    self.btn_refresh.clicked.connect(self.refresh_drives)
 
-        # ACCIÓN
-        self.btn_burn = QPushButton("Quemar Imagen")
-        self.btn_burn.setObjectName("BurnButton")
-        self.btn_burn.clicked.connect(self.start_burning)
-        layout.addWidget(self.btn_burn)
+    drive_row.addWidget(self.combo_drives, 1)
+    drive_row.addWidget(self.btn_refresh)
+    layout.addLayout(drive_row)
 
-        self.setLayout(layout)
-        self.refresh_drives()
+    # PROGRESO
+    self.progress_bar = QProgressBar()
+    self.progress_bar.setValue(0)
+    self.progress_bar.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    layout.addWidget(self.progress_bar)
 
-    def apply_styles(self):
-        # Hoja de estilos QSS oscura moderna
-        qss = """
+    self.lbl_status = QLabel("Estado: Esperando inicio...")
+    self.lbl_status.setObjectName("StatusLabel")
+    layout.addWidget(self.lbl_status)
+
+    # ACCIÓN
+    self.btn_burn = QPushButton("Quemar Imagen")
+    self.btn_burn.setObjectName("BurnButton")
+    self.btn_burn.clicked.connect(self.start_burning)
+    layout.addWidget(self.btn_burn)
+
+    self.setLayout(layout)
+    self.refresh_drives()
+
+  def apply_styles(self):
+    # Hoja de estilos QSS oscura moderna
+    qss = """
             QWidget {
                 background-color: #1e1e2e;
                 color: #cdd6f4;
@@ -191,109 +246,130 @@ class DDBurnerPro(QWidget):
                 border-radius: 5px;
             }
         """
-        self.setStyleSheet(qss)
+    self.setStyleSheet(qss)
 
-    def select_iso(self):
-        file_path, _ = QFileDialog.getOpenFileName(self, "Seleccionar ISO o IMG", "", "Imágenes de disco (*.iso *.img)")
-        if file_path:
-            self.iso_path = file_path
-            self.lbl_iso_name.setText(os.path.basename(file_path))
+  def select_iso(self):
+    file_path, _ = QFileDialog.getOpenFileName(
+        self, "Seleccionar ISO o IMG", "", "Imágenes de disco (*.iso *.img)"
+    )
+    if file_path:
+      self.iso_path = file_path
+      self.lbl_iso_name.setText(os.path.basename(file_path))
 
-    def refresh_drives(self):
-        self.combo_drives.clear()
-        try:
-            # Listamos usando lsblk obteniendo nombre, tamaño, modelo y punto de montaje
-            output = subprocess.check_output(["lsblk", "-dno", "NAME,SIZE,MODEL,MOUNTPOINTS"], text=True)
-            devices_found = False
+  def refresh_drives(self):
+    self.combo_drives.clear()
+    try:
+      # Listamos usando lsblk obteniendo nombre, tamaño, modelo y punto de montaje
+      output = subprocess.check_output(
+          ["lsblk", "-dno", "NAME,SIZE,MODEL,MOUNTPOINTS"], text=True
+      )
+      devices_found = False
 
-            for line in output.strip().split('\n'):
-                if line:
-                    parts = line.split(maxsplit=3)
-                    if len(parts) < 2:
-                        continue
+      for line in output.strip().split("\n"):
+        if line:
+          parts = line.split(maxsplit=3)
+          if len(parts) < 2:
+            continue
 
-                    name = f"/dev/{parts[0]}"
-                    size = parts[1]
-                    # Manejar si no tiene modelo o puntos de montaje mapeados
-                    model = "Unidad Genérica"
-                    mounts = ""
+          name = f"/dev/{parts[0]}"
+          size = parts[1]
+          # Manejar si no tiene modelo o puntos de montaje mapeados
+          model = "Unidad Genérica"
+          mounts = ""
 
-                    if len(parts) == 3:
-                        if parts[2].startswith('/') or parts[2] == '[]':
-                            mounts = parts[2]
-                        else:
-                            model = parts[2]
-                    elif len(parts) == 4:
-                        model = parts[2]
-                        mounts = parts[3]
+          if len(parts) == 3:
+            if parts[2].startswith("/") or parts[2] == "[]":
+              mounts = parts[2]
+            else:
+              model = parts[2]
+          elif len(parts) == 4:
+            model = parts[2]
+            mounts = parts[3]
 
-                    # FILTRO DE SEGURIDAD: Si está montado en la raíz o boot, lo salteamos de la lista
-                    if "/" == mounts.strip() or "/boot" in mounts:
-                        continue
+          # FILTRO DE SEGURIDAD: Si está montado en la raíz o boot, lo salteamos de la lista
+          if "/" == mounts.strip() or "/boot" in mounts:
+            continue
 
-                    self.combo_drives.addItem(f"⚡ {name} ({size}) - {model}", name)
-                    devices_found = True
+          self.combo_drives.addItem(f"⚡ {name} ({size}) - {model}", name)
+          devices_found = True
 
-            if not devices_found:
-                self.combo_drives.addItem("No se detectaron pendrives seguros", "")
+      if not devices_found:
+        self.combo_drives.addItem("No se detectaron pendrives seguros", "")
 
-        except Exception as e:
-            self.combo_drives.addItem("Error al listar unidades", "")
-            self.lbl_status.setText(f"Error lsblk: {str(e)}")
+    except Exception as e:
+      self.combo_drives.addItem("Error al listar unidades", "")
+      self.lbl_status.setText(f"Error lsblk: {str(e)}")
 
-    def start_burning(self):
-        drive = self.combo_drives.currentData()
-        if not self.iso_path or not drive:
-            QMessageBox.warning(self, "Datos faltantes", "Por favor, selecciona una imagen ISO y un destino válido.")
-            return
+  def start_burning(self):
+    drive = self.combo_drives.currentData()
+    if not self.iso_path or not drive:
+      QMessageBox.warning(
+          self,
+          "Datos faltantes",
+          "Por favor, selecciona una imagen ISO y un destino válido.",
+      )
+      return
 
-        # Cartel de advertencia definitivo
-        confirm = QMessageBox.question(
-            self, "¡ADVERTENCIA DE DESTRUCCIÓN!",
-            f"¿Estás absolutamente seguro de que querés escribir en {drive}?\n\n"
-            "Todos los datos actuales de ese dispositivo se borrarán por completo de forma irreversible.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
-        )
+    # Cartel de advertencia definitivo
+    confirm = QMessageBox.question(
+        self,
+        "¡ADVERTENCIA DE DESTRUCCIÓN!",
+        f"¿Estás absolutamente seguro de que querés escribir en {drive}?\n\n"
+        "Todos los datos actuales de ese dispositivo se borrarán por completo de"
+        " forma irreversible.",
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+    )
 
-        if confirm == QMessageBox.StandardButton.Yes:
-            self.btn_burn.setEnabled(False)
-            self.btn_iso.setEnabled(False)
-            self.btn_refresh.setEnabled(False)
-            self.combo_drives.setEnabled(False)
+    if confirm == QMessageBox.StandardButton.Yes:
+      self.btn_burn.setEnabled(False)
+      self.btn_iso.setEnabled(False)
+      self.btn_refresh.setEnabled(False)
+      self.combo_drives.setEnabled(False)
 
-            self.progress_bar.setValue(0)
-            self.lbl_status.setText("Estado: Autenticando...")
+      self.progress_bar.setValue(0)
+      self.lbl_status.setText("Estado: Autenticando...")
 
-            # Lanzamos el Worker de DD
-            self.worker = BurnWorker(self.iso_path, drive)
-            self.worker.progress_changed.connect(self.progress_bar.setValue)
-            self.worker.status_changed.connect(self.lbl_status.setText)
-            self.worker.finished.connect(self.burn_finished)
-            self.worker.start()
+      # Lanzamos el Worker de DD
+      self.worker = BurnWorker(self.iso_path, drive)
+      self.worker.progress_changed.connect(self.progress_bar.setValue)
+      self.worker.status_changed.connect(self.lbl_status.setText)
+      self.worker.finished.connect(self.burn_finished)
+      self.worker.start()
 
-    def burn_finished(self, success, message):
-        self.btn_burn.setEnabled(True)
-        self.btn_iso.setEnabled(True)
-        self.btn_refresh.setEnabled(True)
-        self.combo_drives.setEnabled(True)
+  def burn_finished(self, success, message):
+    self.btn_burn.setEnabled(True)
+    self.btn_iso.setEnabled(True)
+    self.btn_refresh.setEnabled(True)
+    self.combo_drives.setEnabled(True)
 
-        if success:
-            self.progress_bar.setValue(100)
-            self.lbl_status.setText("Estado: Finalizado con éxito.")
-            QMessageBox.information(self, "Proceso Completado", message)
-        else:
-            self.progress_bar.setValue(0)
-            self.lbl_status.setText("Estado: Hubo un error.")
-            QMessageBox.critical(self, "Error de Escritura", message)
-        self.refresh_drives()
+    if success:
+      self.progress_bar.setValue(100)
+      self.lbl_status.setText("Estado: Finalizado con éxito.")
+      QMessageBox.information(self, "Proceso Completado", message)
+    else:
+      self.progress_bar.setValue(0)
+      self.lbl_status.setText("Estado: Hubo un error.")
+      QMessageBox.critical(self, "Error de Escritura", message)
+    self.refresh_drives()
 
 
 def main():
-    app = QApplication(sys.argv)
-    gui = DDBurnerPro()
-    gui.show()
-    sys.exit(app.exec())
+  QApplication.setApplicationName("sinergia-dd-burner")
+  QApplication.setApplicationDisplayName("Sinergia DD Burner")
+  QApplication.setDesktopFileName("sinergia-dd-burner")
+
+  app = QApplication(sys.argv)
+  app_icon = load_burner_icon()
+  if not app_icon.isNull():
+    app.setWindowIcon(app_icon)
+
+  gui = DDBurnerPro(app_icon=app_icon)
+  gui.show()
+  sys.exit(app.exec())
 
 
 if __name__ == "__main__":
-    main()
+  main()
+```[cite: 11]
+
+Recordá también que el archivo `.desktop` de `sinergia-dd-burner` tenga `Icon=sinergia-dd-burner` y `StartupWMClass=sinergia-dd-burner`, y que el `PKGBUILD` instale el ícono en `/usr/share/icons/hicolor/scalable/apps/sinergia-dd-burner.svg` (o en la ruta del `.png` que uses). ¿Querés revisar o actualizar el `PKGBUILD` y el `.desktop` de `sinergia-dd-burner` para subirlo a `sinergia-repo`?

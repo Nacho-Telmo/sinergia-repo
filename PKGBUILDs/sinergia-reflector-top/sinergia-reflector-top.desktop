@@ -7,3 +7,4 @@ Terminal=false
 Type=Application
 Categories=System;Utility;Settings;
 StartupNotify=true
+StartupWMClass=sinergia-reflector-top

@@ -1,11 +1,22 @@
 #!/usr/bin/env python3
 
 import os
+from pathlib import Path
 import subprocess
 import threading
 import tkinter as tk
 from tkinter import messagebox, scrolledtext
 from tkinter import ttk
+
+ICON_CANDIDATES = [
+    Path("/usr/share/sinergia-reflector-top/logo.png"),
+    Path("/usr/share/icons/hicolor/128x128/apps/sinergia-reflector-top.png"),
+    Path("/usr/share/pixmaps/sinergia-reflector-top.png"),
+    Path("/usr/share/sinergia-reflector-top/logo.svg"),
+    Path("/usr/share/icons/hicolor/scalable/apps/sinergia-reflector-top.svg"),
+    Path(__file__).resolve().parent / "logo.png",
+    Path(__file__).resolve().parent / "logo.svg",
+]
 
 
 class ReflectorApp:
@@ -15,6 +26,7 @@ class ReflectorApp:
     self.root.title("Sinergia Reflector Top")
     self.root.geometry("540x540")
     self.root.resizable(False, False)
+    self._set_window_icon()
 
     # Configuración de colores para el tema oscuro
     self.bg_color = "#2b2b2b"
@@ -28,6 +40,16 @@ class ReflectorApp:
     self.mirror_count = tk.IntVar(value=10)
 
     self.create_widgets()
+
+  def _set_window_icon(self):
+    for candidate in ICON_CANDIDATES:
+      if candidate.exists():
+        try:
+          self._icon_img = tk.PhotoImage(file=str(candidate))
+          self.root.iconphoto(True, self._icon_img)
+          return
+        except tk.TclError:
+          continue
 
   def create_widgets(self):
     # Título principal con el nombre de la aplicación
@@ -185,11 +207,11 @@ class ReflectorApp:
             ),
         )
     except Exception as e:
-        self.log(f"[✘] Excepción crítica: {str(e)}\n")
-        self.root.after(
-            0,
-            lambda: messagebox.showerror("Error", f"Ocurrió un error:\n{e}"),
-        )
+      self.log(f"[✘] Excepción crítica: {str(e)}\n")
+      self.root.after(
+          0,
+          lambda: messagebox.showerror("Error", f"Ocurrió un error:\n{e}"),
+      )
     finally:
       self.root.after(0, self.stop_progress)
 
@@ -205,9 +227,6 @@ class ReflectorApp:
 
 
 if __name__ == "__main__":
-  root = tk.Tk()
+  root = tk.Tk(className="sinergia-reflector-top")
   app = ReflectorApp(root)
   root.mainloop()
-
-
-

@@ -1,15 +1,15 @@
-# Maintainer: Ignacio Ezcurra (Nacho-Telmo) <sinergia.linuxera@gmail.com>
+# Maintainer: Nacho Telmo <sinergia.comunidad.linuxera@gmail.com>
 pkgname=sinergia-reflector-top
 pkgver=1.0.6
-pkgrel=3
+pkgrel=4
 pkgdesc="Interfaz gráfica para Reflector para optimizar espejos de Arch Linux"
 arch=('any')
 url="https://github.com/Nacho-Telmo/Sinergia"
 license=('GPL3')
-depends=('python' 'python-pyqt6' 'reflector' 'tk')
+depends=('python' 'reflector' 'tk')
 source=('reflector_gui.py'
         'sinergia-reflector-top.desktop'
-        'sinergia-reflector-top.png'
+        'logo.svg'
         'LICENSE')
 sha256sums=('SKIP'
             'SKIP'
@@ -17,8 +17,21 @@ sha256sums=('SKIP'
             'SKIP')
 
 package() {
-    install -Dm755 reflector_gui.py "$pkgdir/usr/bin/$pkgname"
-    install -Dm644 $pkgname.desktop "$pkgdir/usr/share/applications/$pkgname.desktop"
-    install -Dm644 $pkgname.png "$pkgdir/usr/share/pixmaps/$pkgname.png"
-    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -d "$pkgdir/usr/share/$pkgname"
+    install -d "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+    install -d "$pkgdir/usr/share/icons/hicolor/128x128/apps"
+
+    install -Dm755 "$srcdir/reflector_gui.py" "$pkgdir/usr/bin/$pkgname"
+    install -Dm644 "$srcdir/$pkgname.desktop" "$pkgdir/usr/share/applications/$pkgname.desktop"
+    install -Dm644 "$srcdir/logo.svg" "$pkgdir/usr/share/$pkgname/logo.svg"
+    install -Dm644 "$srcdir/logo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/$pkgname.svg"
+    install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+
+    if command -v rsvg-convert >/dev/null 2>&1; then
+        rsvg-convert -w 128 -h 128 "$srcdir/logo.svg" -o "$pkgdir/usr/share/$pkgname/logo.png"
+        install -Dm644 "$pkgdir/usr/share/$pkgname/logo.png" "$pkgdir/usr/share/icons/hicolor/128x128/apps/$pkgname.png"
+    elif command -v magick >/dev/null 2>&1; then
+        magick -background none -density 256 "$srcdir/logo.svg" -resize 128x128 "$pkgdir/usr/share/$pkgname/logo.png"
+        install -Dm644 "$pkgdir/usr/share/$pkgname/logo.png" "$pkgdir/usr/share/icons/hicolor/128x128/apps/$pkgname.png"
+    fi
 }

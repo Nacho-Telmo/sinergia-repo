@@ -1,7 +1,7 @@
 # Maintainer: Nacho Telmo <sinergia.comunidad.linuxera@gmail.com>
 pkgname=sinergia-appimage-manager
 pkgver=1.0.1
-pkgrel=11
+pkgrel=12
 pkgdesc="Gestor de AppImages para Sinergia con integración a entorno y carpeta centralizada"
 arch=('any')
 url="https://github.com/Nacho-Telmo/sinergia-repo"

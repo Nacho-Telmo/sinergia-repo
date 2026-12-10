@@ -370,6 +370,3 @@ def main():
 
 if __name__ == "__main__":
   main()
-```[cite: 11]
-
-Recordá también que el archivo `.desktop` de `sinergia-dd-burner` tenga `Icon=sinergia-dd-burner` y `StartupWMClass=sinergia-dd-burner`, y que el `PKGBUILD` instale el ícono en `/usr/share/icons/hicolor/scalable/apps/sinergia-dd-burner.svg` (o en la ruta del `.png` que uses). ¿Querés revisar o actualizar el `PKGBUILD` y el `.desktop` de `sinergia-dd-burner` para subirlo a `sinergia-repo`?

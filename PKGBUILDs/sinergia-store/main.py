@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import sys
 import subprocess
 import shutil
@@ -406,21 +407,56 @@ class SinergiaStore(QMainWindow):
             self.btn_batch_action.setText(f"🚀 Ejecutar lote ({', '.join(parts)})")
             self.btn_batch_action.setEnabled(True)
 
+    def _launch_in_terminal(self, full_cmd):
+        candidates = []
+        env_term = os.environ.get("TERMINAL", "").strip()
+        if env_term:
+            candidates.append(env_term)
+        candidates.extend([
+            "konsole", "xfce4-terminal", "kgx", "gnome-terminal",
+            "mate-terminal", "lxterminal", "tilix", "kitty",
+            "wezterm", "foot", "alacritty", "xterm"
+        ])
+
+        term_path = None
+        term_name = None
+        for cand in candidates:
+            found = shutil.which(cand)
+            if found:
+                term_path = found
+                term_name = os.path.basename(found)
+                break
+
+        if not term_path:
+            QMessageBox.warning(self, "Terminal no encontrada", "No se encontró ningún emulador de terminal compatible en el sistema.")
+            return False
+
+        if term_name == "gnome-terminal":
+            args = [term_path, "--", "bash", "-c", full_cmd]
+        elif term_name == "wezterm":
+            args = [term_path, "start", "--", "bash", "-c", full_cmd]
+        elif term_name == "xfce4-terminal":
+            args = [term_path, "--disable-server", "-e", f"bash -c {subprocess.list2cmdline([full_cmd])}"]
+        else:
+            args = [term_path, "-e", "bash", "-c", full_cmd]
+
+        subprocess.Popen(
+            args,
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return True
+
     def execute_action(self, pkg_name, install_cmd, remove_cmd):
         installed = self.check_if_installed(pkg_name)
         cmd = remove_cmd if installed else install_cmd
         action_name = "Desinstalación" if installed else "Instalación"
 
-        term = shutil.which("alacritty")
-        if not term:
-            QMessageBox.warning(self, "Terminal no encontrada", "El emulador 'alacritty' no está instalado.")
-            return
-
         full_cmd = f"{cmd}; echo ''; echo '¡{action_name} finalizada! Cerrando terminal en 3 segundos...'; sleep 3"
-        args = [term, "-e", "bash", "-c", full_cmd]
-
         try:
-            subprocess.Popen(args, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self._launch_in_terminal(full_cmd)
         except Exception as e:
             QMessageBox.critical(self, "Error", f"No se pudo iniciar el proceso: {e}")
 
@@ -444,20 +480,14 @@ class SinergiaStore(QMainWindow):
             return
 
         combined_cmd = " && ".join(all_cmds)
-        term = shutil.which("alacritty")
-        if not term:
-            QMessageBox.warning(self, "Terminal no encontrada", "El emulador 'alacritty' no está instalado.")
-            return
-
         full_cmd = f"{combined_cmd}; echo ''; echo '¡Operación por lote finalizada! Cerrando terminal en 3 segundos...'; sleep 3"
-        args = [term, "-e", "bash", "-c", full_cmd]
 
         try:
-            subprocess.Popen(args, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            # Destildar todas las casillas tras lanzar la acción
-            for info in self.app_cards:
-                info['chk'].setChecked(False)
-            self.update_card_states()
+            if self._launch_in_terminal(full_cmd):
+                # Destildar todas las casillas tras lanzar la acción
+                for info in self.app_cards:
+                    info['chk'].setChecked(False)
+                self.update_card_states()
         except Exception as e:
             print(f"Error al ejecutar operaciones por lote: {e}")
 

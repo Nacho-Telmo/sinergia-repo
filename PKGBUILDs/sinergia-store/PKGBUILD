@@ -1,12 +1,12 @@
 # Maintainer: Ignacio Ezcurra (Nacho-Telmo) <contacto@sinergia>
 pkgname=sinergia-store
 pkgver=1.5.0
-pkgrel=8
+pkgrel=9
 pkgdesc="Tienda de aplicaciones esenciales de Sinergia para Arch Linux"
 arch=('any')
 url="https://github.com/Nacho-Telmo/Sinergia"
 license=('GPL3')
-depends=('python' 'python-pyqt6' 'alacritty' 'yay')
+depends=('python' 'python-pyqt6' 'yay')
 source=('main.py'
         'sinergia-store.desktop'
         'sinergia-store')

@@ -9,13 +9,33 @@ from PyQt6.QtWidgets import (
     QTabWidget, QDialog, QCheckBox
 )
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QFont
+from PyQt6.QtGui import QFont, QIcon
+
+LOGO_CANDIDATES = [
+    "/usr/share/sinergia-store/logo.svg",
+    "/usr/share/icons/hicolor/scalable/apps/sinergia-store.svg",
+    "/usr/share/pixmaps/sinergia-store.svg",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.svg"),
+]
+
+
+def load_store_icon() -> QIcon:
+    for path in LOGO_CANDIDATES:
+        if os.path.exists(path):
+            icon = QIcon(path)
+            if not icon.isNull():
+                return icon
+    return QIcon()
+
 
 class AppDetailDialog(QDialog):
     def __init__(self, name, description, pkg_name, origin, category, install_cmd, remove_cmd, parent=None):
         super().__init__(parent)
         self.setWindowTitle(f"Detalles - {name}")
         self.setFixedSize(440, 340)
+        icon = load_store_icon()
+        if not icon.isNull():
+            self.setWindowIcon(icon)
         self.setStyleSheet("""
             QDialog {
                 background-color: #1e1e1e;
@@ -77,6 +97,9 @@ class SinergiaStore(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Sinergia Store")
+        icon = load_store_icon()
+        if not icon.isNull():
+            self.setWindowIcon(icon)
         # Fijamos las dimensiones para mantener una proporción limpia y evitar roturas al maximizar
         self.setFixedSize(920, 720)
         self.setStyleSheet("""
@@ -408,15 +431,24 @@ class SinergiaStore(QMainWindow):
             self.btn_batch_action.setEnabled(True)
 
     def _launch_in_terminal(self, full_cmd):
+        desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
         candidates = []
         env_term = os.environ.get("TERMINAL", "").strip()
         if env_term:
-            candidates.append(env_term)
-        candidates.extend([
-            "konsole", "xfce4-terminal", "kgx", "gnome-terminal",
-            "mate-terminal", "lxterminal", "tilix", "kitty",
-            "wezterm", "foot", "alacritty", "xterm"
-        ])
+            candidates.append(env_term.split()[0])
+
+        if "XFCE" in desktop:
+            preferred = ["xfce4-terminal", "konsole", "kgx", "gnome-terminal", "ptyxis", "alacritty", "kitty", "foot", "wezterm", "tilix", "mate-terminal", "lxterminal", "xterm"]
+        elif "KDE" in desktop or "PLASMA" in desktop:
+            preferred = ["konsole", "xfce4-terminal", "kgx", "gnome-terminal", "ptyxis", "alacritty", "kitty", "foot", "wezterm", "tilix", "mate-terminal", "lxterminal", "xterm"]
+        elif "GNOME" in desktop:
+            preferred = ["kgx", "gnome-terminal", "ptyxis", "xfce4-terminal", "konsole", "alacritty", "kitty", "foot", "wezterm", "tilix", "mate-terminal", "lxterminal", "xterm"]
+        else:
+            preferred = ["konsole", "xfce4-terminal", "kgx", "gnome-terminal", "ptyxis", "alacritty", "kitty", "foot", "wezterm", "tilix", "mate-terminal", "lxterminal", "xterm"]
+
+        for p in preferred:
+            if p not in candidates:
+                candidates.append(p)
 
         term_path = None
         term_name = None
@@ -431,12 +463,12 @@ class SinergiaStore(QMainWindow):
             QMessageBox.warning(self, "Terminal no encontrada", "No se encontró ningún emulador de terminal compatible en el sistema.")
             return False
 
-        if term_name == "gnome-terminal":
+        if term_name in ("gnome-terminal", "kgx", "ptyxis"):
             args = [term_path, "--", "bash", "-c", full_cmd]
         elif term_name == "wezterm":
             args = [term_path, "start", "--", "bash", "-c", full_cmd]
         elif term_name == "xfce4-terminal":
-            args = [term_path, "--disable-server", "-e", f"bash -c {subprocess.list2cmdline([full_cmd])}"]
+            args = [term_path, "--disable-server", "-x", "bash", "-c", full_cmd]
         else:
             args = [term_path, "-e", "bash", "-c", full_cmd]
 
@@ -494,6 +526,7 @@ class SinergiaStore(QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    app.setDesktopFileName("sinergia-store")
     window = SinergiaStore()
     window.show()
     sys.exit(app.exec())

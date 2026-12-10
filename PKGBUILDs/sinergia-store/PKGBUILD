@@ -1,16 +1,18 @@
-# Maintainer: Ignacio Ezcurra (Nacho-Telmo) <contacto@sinergia>
+# Maintainer: Nacho Telmo <sinergia.comunidad.linuxera@gmail.com>
 pkgname=sinergia-store
 pkgver=1.5.0
-pkgrel=9
+pkgrel=10
 pkgdesc="Tienda de aplicaciones esenciales de Sinergia para Arch Linux"
 arch=('any')
 url="https://github.com/Nacho-Telmo/Sinergia"
 license=('GPL3')
 depends=('python' 'python-pyqt6' 'yay')
 source=('main.py'
+        'logo.svg'
         'sinergia-store.desktop'
         'sinergia-store')
 sha256sums=('SKIP'
+            'SKIP'
             'SKIP'
             'SKIP')
 
@@ -18,8 +20,11 @@ package() {
     install -d "$pkgdir/usr/share/sinergia-store"
     install -d "$pkgdir/usr/bin"
     install -d "$pkgdir/usr/share/applications"
+    install -d "$pkgdir/usr/share/icons/hicolor/scalable/apps"
 
     install -m 644 "$srcdir/main.py" "$pkgdir/usr/share/sinergia-store/"
+    install -m 644 "$srcdir/logo.svg" "$pkgdir/usr/share/sinergia-store/logo.svg"
+    install -m 644 "$srcdir/logo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/sinergia-store.svg"
     install -m 755 "$srcdir/sinergia-store" "$pkgdir/usr/bin/sinergia-store"
     install -m 644 "$srcdir/sinergia-store.desktop" "$pkgdir/usr/share/applications/"
 }

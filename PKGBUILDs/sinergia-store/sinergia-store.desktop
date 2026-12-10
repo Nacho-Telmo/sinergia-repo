@@ -2,6 +2,7 @@
 Type=Application
 Name=Sinergia Store
 Exec=sinergia-store
-Icon=system-software-install
+Icon=sinergia-store
 Terminal=false
 Categories=System;PackageManager;
+StartupWMClass=sinergia-store

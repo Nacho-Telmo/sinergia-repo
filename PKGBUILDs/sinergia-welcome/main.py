@@ -718,6 +718,8 @@ class SinergiaWelcome(QMainWindow):
                 continue
             if term in ("gnome-terminal", "ptyxis", "kgx"):
                 candidates.append((term, [term, "--", "bash", "-c", shell_cmd]))
+            elif term == "xfce4-terminal":
+                candidates.append((term, [term, "--disable-server", "-x", "bash", "-c", shell_cmd]))
             elif term == "wezterm":
                 candidates.append((term, [term, "start", "--", "bash", "-c", shell_cmd]))
             elif term == "terminator":
@@ -805,3 +807,4 @@ if __name__ == "__main__":
     window = SinergiaWelcome()
     window.show()
     sys.exit(app.exec())
+```[cite: 5]

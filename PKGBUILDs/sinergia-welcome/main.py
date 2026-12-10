@@ -807,4 +807,3 @@ if __name__ == "__main__":
     window = SinergiaWelcome()
     window.show()
     sys.exit(app.exec())
-```[cite: 5]

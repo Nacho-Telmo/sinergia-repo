@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e222a" />
+      <stop offset="100%" stop-color="#101216" />
+    </linearGradient>
+    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#26c6da" />
+      <stop offset="100%" stop-color="#7e57c2" />
+    </linearGradient>
+    <linearGradient id="handleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#b39ddb" />
+      <stop offset="100%" stop-color="#7e57c2" />
+    </linearGradient>
+    <linearGradient id="brushGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4dd0e1" />
+      <stop offset="100%" stop-color="#00acc1" />
+    </linearGradient>
+  </defs>
+
+  
+  <circle cx="64" cy="64" r="58" fill="url(#bgGrad)" stroke="url(#ringGrad)" stroke-width="4" />
+
+  
+  <circle cx="64" cy="64" r="51" fill="none" stroke="#26c6da" stroke-opacity="0.22" stroke-width="1.5" />
+
+  
+  <line x1="87" y1="33" x2="64" y2="56" stroke="url(#handleGrad)" stroke-width="6.5" stroke-linecap="round" />
+
+  
+  <path d="M55 51 L69 65" stroke="#e0e0e0" stroke-width="5" stroke-linecap="round" />
+
+  
+  <path d="M52 54 L66 68 L47 92 C44 95 39 95 36 92 L28 84 C25 81 25 76 28 73 Z" fill="url(#brushGrad)" />
+
+  
+  <line x1="47" y1="64" x2="34" y2="80" stroke="#101216" stroke-width="2.5" stroke-linecap="round" stroke-opacity="0.65" />
+  <line x1="53" y1="69" x2="40" y2="86" stroke="#101216" stroke-width="2.5" stroke-linecap="round" stroke-opacity="0.65" />
+
+  
+  <path d="M84 68 L86 73 L91 75 L86 77 L84 82 L82 77 L77 75 L82 73 Z" fill="#4dd0e1" />
+  <circle cx="44" cy="40" r="2.6" fill="#26c6da" />
+  <circle cx="91" cy="56" r="2.2" fill="#b39ddb" />
+</svg>

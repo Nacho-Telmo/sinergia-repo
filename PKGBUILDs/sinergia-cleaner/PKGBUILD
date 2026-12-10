@@ -1,16 +1,18 @@
-# Maintainer: Sinergia <contacto@sinergia>
+# Maintainer: Nacho Telmo <sinergia.comunidad.linuxera@gmail.com>
 pkgname=sinergia-cleaner
 pkgver=1.1.0
-pkgrel=5
+pkgrel=6
 pkgdesc="Herramienta de limpieza de caché y huérfanos para Sinergia"
 arch=('any')
 url="https://github.com/Nacho-Telmo/sinergia-repo"
 license=('GPL3')
 depends=('python' 'python-pyqt6')
 source=('main.py'
+        'logo.svg'
         'sinergia-cleaner.desktop'
         'sinergia-cleaner')
 sha256sums=('SKIP'
+            'SKIP'
             'SKIP'
             'SKIP')
 
@@ -18,8 +20,11 @@ package() {
     install -d "$pkgdir/usr/share/sinergia-cleaner"
     install -d "$pkgdir/usr/bin"
     install -d "$pkgdir/usr/share/applications"
+    install -d "$pkgdir/usr/share/icons/hicolor/scalable/apps"
 
     install -m 644 "$srcdir/main.py" "$pkgdir/usr/share/sinergia-cleaner/"
+    install -m 644 "$srcdir/logo.svg" "$pkgdir/usr/share/sinergia-cleaner/logo.svg"
+    install -m 644 "$srcdir/logo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/sinergia-cleaner.svg"
     install -m 755 "$srcdir/sinergia-cleaner" "$pkgdir/usr/bin/sinergia-cleaner"
     install -m 644 "$srcdir/sinergia-cleaner.desktop" "$pkgdir/usr/share/applications/"
 }

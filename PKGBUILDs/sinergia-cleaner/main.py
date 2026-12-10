@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from pathlib import Path
 import sys
 from PyQt6.QtCore import QProcess, Qt
 from PyQt6.QtGui import QFont, QIcon
@@ -13,11 +14,32 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+LOGO_CANDIDATES = [
+    Path("/usr/share/sinergia-cleaner/logo.svg"),
+    Path("/usr/share/icons/hicolor/scalable/apps/sinergia-cleaner.svg"),
+    Path("/usr/share/pixmaps/sinergia-cleaner.svg"),
+    Path(__file__).resolve().parent / "logo.svg",
+]
+
+
+def load_cleaner_icon() -> QIcon:
+  for candidate in LOGO_CANDIDATES:
+    if candidate.exists():
+      icon = QIcon(str(candidate))
+      if not icon.isNull():
+        return icon
+  return QIcon()
+
 
 class SinergiaCleanerApp(QMainWindow):
 
-  def __init__(self):
+  def __init__(self, app_icon: QIcon | None = None):
     super().__init__()
+    self.setProperty("class", "sinergia-cleaner")
+    icon = app_icon if (app_icon and not app_icon.isNull()) else load_cleaner_icon()
+    if not icon.isNull():
+      self.setWindowIcon(icon)
+
     self.init_ui()
     self.process = QProcess(self)
     self.process.readyReadStandardOutput.connect(self.handle_stdout)
@@ -188,7 +210,15 @@ class SinergiaCleanerApp(QMainWindow):
 
 
 if __name__ == "__main__":
+  QApplication.setApplicationName("sinergia-cleaner")
+  QApplication.setApplicationDisplayName("Sinergia Cleaner")
+  QApplication.setDesktopFileName("sinergia-cleaner")
+
   app = QApplication(sys.argv)
-  window = SinergiaCleanerApp()
+  app_icon = load_cleaner_icon()
+  if not app_icon.isNull():
+    app.setWindowIcon(app_icon)
+
+  window = SinergiaCleanerApp(app_icon=app_icon)
   window.show()
   sys.exit(app.exec())

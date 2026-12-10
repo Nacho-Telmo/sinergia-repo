@@ -1,12 +1,12 @@
 # Maintainer: Sinergia <contacto@sinergia>
 pkgname=sinergia-welcome
 pkgver=3.0.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Centro de Control y Bienvenida de Sinergia para Arch Linux"
 arch=('any')
 url="https://github.com/Nacho-Telmo/sinergia-repo"
 license=('GPL3')
-depends=('python' 'python-pyqt6' 'qt6-svg' 'alacritty' 'sinergia-reflector-top' 'sinergia-cleaner' 'sinergia-dd-burner' 'sinergia-aur-helper' 'sinergia-service-manager' 'sinergia-store' 'sinergia-top' 'sinergia-dns-manager' 'sinergia-codec-fixer' 'sinergia-perifericos')
+depends=('python' 'python-pyqt6' 'qt6-svg' 'sinergia-reflector-top' 'sinergia-cleaner' 'sinergia-dd-burner' 'sinergia-aur-helper' 'sinergia-service-manager' 'sinergia-store' 'sinergia-top' 'sinergia-dns-manager' 'sinergia-codec-fixer' 'sinergia-perifericos')
 source=('main.py'
         'icons.json'
         'welcome.svg'

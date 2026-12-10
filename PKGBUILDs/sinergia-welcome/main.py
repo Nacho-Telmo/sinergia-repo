@@ -694,20 +694,55 @@ class SinergiaWelcome(QMainWindow):
         msg.exec()
 
     def run_in_terminal(self, command_str):
-        term = shutil.which("alacritty")
-        if not term:
-            QMessageBox.warning(self, "Terminal no encontrada", "El emulador 'alacritty' no está instalado.")
-            return
-        try:
-            subprocess.Popen(
-                [term, "-e", "bash", "-c", command_str + "; read"],
-                start_new_session=True,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-        except Exception as e:
-            print(f"Error al abrir terminal: {e}")
+        shell_cmd = f"{command_str}; echo ''; read -n 1 -s -r -p 'Presioná una tecla para cerrar...'"
+        desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
+
+        launchers = []
+        for env_cmd in (os.environ.get("TERMINAL", ""), "xdg-terminal-exec"):
+            exe = env_cmd.split()[0] if env_cmd else ""
+            if exe and shutil.which(exe) and exe not in launchers:
+                launchers.append(exe)
+
+        if "XFCE" in desktop:
+            preferred = ["xfce4-terminal", "konsole", "gnome-terminal", "ptyxis", "kgx", "alacritty", "kitty", "foot", "wezterm", "tilix", "terminator", "mate-terminal", "lxterminal", "xterm"]
+        elif "KDE" in desktop or "PLASMA" in desktop:
+            preferred = ["konsole", "xfce4-terminal", "gnome-terminal", "ptyxis", "kgx", "alacritty", "kitty", "foot", "wezterm", "tilix", "terminator", "mate-terminal", "lxterminal", "xterm"]
+        elif "GNOME" in desktop:
+            preferred = ["gnome-terminal", "ptyxis", "kgx", "xfce4-terminal", "konsole", "alacritty", "kitty", "foot", "wezterm", "tilix", "terminator", "mate-terminal", "lxterminal", "xterm"]
+        else:
+            preferred = ["xfce4-terminal", "konsole", "gnome-terminal", "ptyxis", "kgx", "alacritty", "kitty", "foot", "wezterm", "tilix", "terminator", "mate-terminal", "lxterminal", "xterm"]
+
+        candidates = []
+        for term in launchers + [t for t in preferred if t not in launchers]:
+            if not shutil.which(term):
+                continue
+            if term in ("gnome-terminal", "ptyxis", "kgx"):
+                candidates.append((term, [term, "--", "bash", "-c", shell_cmd]))
+            elif term == "wezterm":
+                candidates.append((term, [term, "start", "--", "bash", "-c", shell_cmd]))
+            elif term == "terminator":
+                candidates.append((term, [term, "-x", "bash", "-c", shell_cmd]))
+            else:
+                candidates.append((term, [term, "-e", "bash", "-c", shell_cmd]))
+
+        for term, argv in candidates:
+            try:
+                subprocess.Popen(
+                    argv,
+                    start_new_session=True,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                return
+            except Exception as e:
+                print(f"Error al abrir terminal con {term}: {e}")
+
+        QMessageBox.warning(
+            self,
+            "Terminal no encontrada",
+            "No se encontró ningún emulador de terminal compatible en el sistema.",
+        )
 
     def run_app(self, app_name):
         if not shutil.which(app_name):

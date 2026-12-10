@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import os
+from pathlib import Path
 import subprocess
 import sys
 import time
@@ -7,13 +8,29 @@ import time
 os.environ["QT_QPA_PLATFORM"] = "xcb"
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QFont
+from PyQt6.QtGui import QFont, QIcon
 from PyQt6.QtWidgets import (
     QApplication, QComboBox, QDialog, QDialogButtonBox, QHeaderView,
     QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
     QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem,
     QVBoxLayout, QWidget
 )
+
+LOGO_CANDIDATES = [
+    Path("/usr/share/sinergia-service-manager/logo.svg"),
+    Path("/usr/share/icons/hicolor/scalable/apps/sinergia-service-manager.svg"),
+    Path("/usr/share/pixmaps/sinergia-service-manager.svg"),
+    Path(__file__).resolve().parent / "logo.svg",
+]
+
+
+def load_service_icon() -> QIcon:
+    for candidate in LOGO_CANDIDATES:
+        if candidate.exists():
+            icon = QIcon(str(candidate))
+            if not icon.isNull():
+                return icon
+    return QIcon()
 
 
 class ServiceStatusDialog(QDialog):
@@ -69,9 +86,15 @@ class ServiceStatusDialog(QDialog):
 
 
 class SinergiaServiceManager(QMainWindow):
-    def __init__(self):
+    def __init__(self, app_icon: QIcon | None = None):
         super().__init__()
         self.modo_experto = False
+        self.setProperty("class", "sinergia-service-manager")
+
+        icon = app_icon if (app_icon and not app_icon.isNull()) else load_service_icon()
+        if not icon.isNull():
+            self.setWindowIcon(icon)
+
         self.setWindowTitle("Sinergia Service Manager - Gestor de Servicios")
         self.setMinimumSize(760, 460)
         self.resize(760, 460)
@@ -418,7 +441,15 @@ class SinergiaServiceManager(QMainWindow):
 
 
 if __name__ == "__main__":
+    QApplication.setApplicationName("sinergia-service-manager")
+    QApplication.setApplicationDisplayName("Sinergia Service Manager")
+    QApplication.setDesktopFileName("sinergia-service-manager")
+
     app = QApplication(sys.argv)
-    window = SinergiaServiceManager()
+    app_icon = load_service_icon()
+    if not app_icon.isNull():
+        app.setWindowIcon(app_icon)
+
+    window = SinergiaServiceManager(app_icon=app_icon)
     window.show()
     sys.exit(app.exec())

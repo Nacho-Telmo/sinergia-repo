@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1f2430" />
+      <stop offset="100%" stop-color="#11141c" />
+    </linearGradient>
+    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#26c6da" />
+      <stop offset="100%" stop-color="#7aa2f7" />
+    </linearGradient>
+    <linearGradient id="gearGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4dd0e1" />
+      <stop offset="100%" stop-color="#3d59a1" />
+    </linearGradient>
+  </defs>
+
+  
+  <circle cx="64" cy="64" r="58" fill="url(#bgGrad)" stroke="url(#ringGrad)" stroke-width="4" />
+
+  
+  <circle cx="64" cy="64" r="51" fill="none" stroke="#26c6da" stroke-opacity="0.22" stroke-width="1.5" />
+
+  
+  <g fill="url(#gearGrad)">
+    <rect x="60" y="26" width="8" height="12" rx="2" />
+    <rect x="60" y="90" width="8" height="12" rx="2" />
+    <rect x="26" y="60" width="12" height="8" rx="2" />
+    <rect x="90" y="60" width="12" height="8" rx="2" />
+
+    <rect x="60" y="26" width="8" height="12" rx="2" transform="rotate(45 64 64)" />
+    <rect x="60" y="90" width="8" height="12" rx="2" transform="rotate(45 64 64)" />
+    <rect x="26" y="60" width="12" height="8" rx="2" transform="rotate(45 64 64)" />
+    <rect x="90" y="60" width="12" height="8" rx="2" transform="rotate(45 64 64)" />
+
+    
+    <circle cx="64" cy="64" r="28" />
+  </g>
+
+  
+  <circle cx="64" cy="64" r="18" fill="#11141c" stroke="#26c6da" stroke-width="2" />
+
+  
+  <polygon points="59,55 74,64 59,73" fill="#50fa7b" />
+</svg>

@@ -1,16 +1,18 @@
-# Maintainer: Ignacio Javier Ezcurra (Nacho Telmo) <Nacho-Telmo>
+# Maintainer: Nacho Telmo <sinergia.comunidad.linuxera@gmail.com>
 pkgname=sinergia-service-manager
 pkgver=1.2.0
-pkgrel=3
+pkgrel=4
 pkgdesc="Gestor gráfico de servicios de systemd para Sinergia Linux con modo experto"
 arch=('any')
 url="https://nacho-telmo.github.io/sinergia-repo/"
 license=('GPL-3.0-or-later')
 depends=('python' 'python-pyqt6' 'polkit' 'systemd')
 source=('main.py'
+        'logo.svg'
         'sinergia-service-manager.desktop'
         'sinergia-service-manager')
 sha256sums=('SKIP'
+            'SKIP'
             'SKIP'
             'SKIP')
 
@@ -18,8 +20,11 @@ package() {
     install -d "$pkgdir/usr/share/sinergia-service-manager"
     install -d "$pkgdir/usr/bin"
     install -d "$pkgdir/usr/share/applications"
+    install -d "$pkgdir/usr/share/icons/hicolor/scalable/apps"
 
     install -m 644 "$srcdir/main.py" "$pkgdir/usr/share/sinergia-service-manager/main.py"
+    install -m 644 "$srcdir/logo.svg" "$pkgdir/usr/share/sinergia-service-manager/logo.svg"
+    install -m 644 "$srcdir/logo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/sinergia-service-manager.svg"
     install -m 755 "$srcdir/sinergia-service-manager" "$pkgdir/usr/bin/sinergia-service-manager"
     install -m 644 "$srcdir/sinergia-service-manager.desktop" "$pkgdir/usr/share/applications/sinergia-service-manager.desktop"
 }

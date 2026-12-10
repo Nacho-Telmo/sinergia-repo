@@ -1,7 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=Sinergia Service Manager
+Comment=Gestor gráfico de servicios de systemd para Sinergia Linux
 Exec=sinergia-service-manager
-Icon=system-run
+Icon=sinergia-service-manager
 Terminal=false
 Categories=System;Settings;
+StartupNotify=true
+StartupWMClass=sinergia-service-manager

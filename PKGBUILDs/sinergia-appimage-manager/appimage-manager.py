@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 from PyQt6.QtCore import QSize, Qt
-from PyQt6.QtGui import QColor, QIcon
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -30,6 +30,22 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(message)s",
     datefmt="%H:%M:%S",
 )
+
+LOGO_CANDIDATES = [
+    Path("/usr/share/sinergia-appimage-manager/logo.svg"),
+    Path("/usr/share/icons/hicolor/scalable/apps/sinergia-appimage-manager.svg"),
+    Path("/usr/share/pixmaps/sinergia-appimage-manager.svg"),
+    Path(__file__).resolve().parent / "logo.svg",
+]
+
+
+def load_app_icon() -> QIcon:
+  for candidate in LOGO_CANDIDATES:
+    if candidate.exists():
+      icon = QIcon(str(candidate))
+      if not icon.isNull():
+        return icon
+  return QIcon()
 
 
 class DropZoneWidget(QFrame):
@@ -118,16 +134,16 @@ class DropZoneWidget(QFrame):
 
 class AppImageManager(QMainWindow):
 
-  def __init__(self):
+  def __init__(self, app_icon: QIcon | None = None):
     super().__init__()
 
-    # 1. Configuración de clase para X11 (WM_CLASS) para que coincida con el .desktop
+    # 1. Identificador para X11 (WM_CLASS) y Wayland
     self.setProperty("class", "sinergia-appimage-manager")
 
-    # 2. Respaldo visual directo de ícono en la ventana para cualquier entorno
-    icon_path_sys = Path("/usr/share/icons/hicolor/128x128/apps/appimage-manager.png")
-    if icon_path_sys.exists():
-      self.setWindowIcon(QIcon(str(icon_path_sys)))
+    # 2. Ícono SVG directo en la ventana para X11 y Wayland
+    icon = app_icon if (app_icon and not app_icon.isNull()) else load_app_icon()
+    if not icon.isNull():
+      self.setWindowIcon(icon)
 
     self.setWindowTitle("Sinergia AppImage Manager")
     self.resize(650, 520)
@@ -431,10 +447,16 @@ class AppImageManager(QMainWindow):
 
 
 if __name__ == "__main__":
-  # 3. Configuración para Wayland (Plasma / GNOME moderno)
+  # Wayland + X11: nombre de aplicación, .desktop y display name alineados
+  QApplication.setApplicationName("sinergia-appimage-manager")
+  QApplication.setApplicationDisplayName("Sinergia AppImage Manager")
   QApplication.setDesktopFileName("sinergia-appimage-manager")
 
   app = QApplication(sys.argv)
-  window = AppImageManager()
+  app_icon = load_app_icon()
+  if not app_icon.isNull():
+    app.setWindowIcon(app_icon)
+
+  window = AppImageManager(app_icon=app_icon)
   window.show()
   sys.exit(app.exec())

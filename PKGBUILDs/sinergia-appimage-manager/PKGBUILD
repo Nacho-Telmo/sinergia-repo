@@ -1,7 +1,7 @@
-# Maintainer: Sinergia Comunidad Linuxera sinergia.comunidad.linuxuera@gmail.com
+# Maintainer: Nacho Telmo <sinergia.comunidad.linuxera@gmail.com>
 pkgname=sinergia-appimage-manager
 pkgver=1.0.1
-pkgrel=10
+pkgrel=11
 pkgdesc="Gestor de AppImages para Sinergia con integración a entorno y carpeta centralizada"
 arch=('any')
 url="https://github.com/Nacho-Telmo/sinergia-repo"
@@ -9,25 +9,26 @@ license=('GPL3')
 depends=('python' 'python-pyqt6')
 source=('appimage-manager.py'
         'appimage-manager.desktop'
-        'appimage-manager.png')
-sha256sums=('04f3f0392bada88a2cd85c4668f5abca0761738085c7d22f2949c714c3d2aafb'
-            'cec5285e17bbe254c7ed2c5f30229d533a9d8e2c35d8357f29ecdc207c566f65'
-            'e64306d393efd92682ca7deed09b8a27e7c98586807f090b071b5a3c882469a8')
+        'logo.svg')
+sha256sums=('SKIP'
+            'SKIP'
+            'SKIP')
 
 package() {
     install -d "$pkgdir/usr/bin"
     install -d "$pkgdir/usr/share/sinergia-appimage-manager"
     install -d "$pkgdir/usr/share/applications"
-    install -d "$pkgdir/usr/share/icons/hicolor/128x128/apps"
+    install -d "$pkgdir/usr/share/icons/hicolor/scalable/apps"
 
     # Instalar el script principal actualizado
     install -m 755 "$srcdir/appimage-manager.py" "$pkgdir/usr/share/sinergia-appimage-manager/appimage-manager.py"
 
+    # Instalar el ícono SVG redondo en la carpeta de la app y en el tema hicolor
+    install -m 644 "$srcdir/logo.svg" "$pkgdir/usr/share/sinergia-appimage-manager/logo.svg"
+    install -m 644 "$srcdir/logo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/sinergia-appimage-manager.svg"
+
     # Instalar el archivo .desktop para el menú
     install -m 644 "$srcdir/appimage-manager.desktop" "$pkgdir/usr/share/applications/sinergia-appimage-manager.desktop"
-
-    # Instalar el ícono personalizado en PNG
-    install -m 644 "$srcdir/appimage-manager.png" "$pkgdir/usr/share/icons/hicolor/128x128/apps/appimage-manager.png"
 
     # Enlace simbólico para el comando global
     ln -s /usr/share/sinergia-appimage-manager/appimage-manager.py "$pkgdir/usr/bin/sinergia-appimage-manager"

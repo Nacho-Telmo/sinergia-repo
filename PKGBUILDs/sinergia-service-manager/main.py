@@ -151,7 +151,6 @@ class SinergiaServiceManager(QMainWindow):
   def _actualizar_en_caliente(self):
     if self._refrescando or not self.isVisible() or self.isMinimized():
       return
-    # Evita recargar mientras el usuario escribe activamente en el filtro de texto
     if self.modo_experto and self.search_input.hasFocus():
       return
     self.cargar_servicios(preservar_seleccion=True)
@@ -359,6 +358,7 @@ class SinergiaServiceManager(QMainWindow):
 
   def _ufw_esta_activo(self) -> bool:
     """Consulta el estado real de UFW usando ufw status o sudo -n ufw status."""
+    permiso_denegado = False
     for cmd in (["ufw", "status"], ["sudo", "-n", "ufw", "status"]):
       try:
         res = subprocess.run(cmd, capture_output=True, text=True)
@@ -367,10 +367,18 @@ class SinergiaServiceManager(QMainWindow):
           return False
         if "status: active" in salida or "estado: activo" in salida:
           return True
+        if res.returncode != 0:
+          permiso_denegado = True
       except Exception:
+        permiso_denegado = True
         continue
-    # Si no se puede consultar el estado real de UFW (por ej. falta sudo sin clave),
-    # no asumir que está activo si el servicio es de tipo oneshot.
+
+    if permiso_denegado:
+      res_unit = subprocess.run(
+          ["systemctl", "is-active", "ufw.service"], capture_output=True, text=True
+      )
+      return res_unit.stdout.strip() == "active"
+
     return False
 
   def _servicio_esta_realmente_activo(self, service: str) -> bool:

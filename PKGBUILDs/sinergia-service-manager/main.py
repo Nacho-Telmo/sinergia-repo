@@ -35,6 +35,8 @@ LOGO_CANDIDATES = [
     Path(__file__).resolve().parent / "logo.svg",
 ]
 
+GUFW_PID_FILE = Path("/tmp/gufw.pid")
+
 
 def load_service_icon() -> QIcon:
   for candidate in LOGO_CANDIDATES:
@@ -425,6 +427,17 @@ class SinergiaServiceManager(QMainWindow):
       lista.append((unit, desc, activo, estado_init))
     return lista
 
+  def _limpiar_pid_huerfano_gufw(self, service: str):
+    """Si se opera sobre ufw.service y existe /tmp/gufw.pid sin proceso gufw corriendo, lo limpia."""
+    if service != "ufw.service" or not GUFW_PID_FILE.exists():
+      return
+    res = subprocess.run(["pgrep", "-f", "gufw"], capture_output=True, text=True)
+    if res.returncode != 0:
+      try:
+        GUFW_PID_FILE.unlink(missing_ok=True)
+      except Exception:
+        pass
+
   def cargar_servicios(self):
     self.tabla.setRowCount(0)
 
@@ -550,6 +563,7 @@ class SinergiaServiceManager(QMainWindow):
 
     try:
       subprocess.run(cmd, capture_output=True, text=True, check=True)
+      self._limpiar_pid_huerfano_gufw(service)
       time.sleep(0.5)
       self.cargar_servicios()
     except subprocess.CalledProcessError as e:

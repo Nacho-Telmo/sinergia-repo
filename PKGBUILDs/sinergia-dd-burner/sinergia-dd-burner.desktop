@@ -8,3 +8,4 @@ Type=Application
 Categories=System;Utility;
 Keywords=iso;usb;dd;burner;image;pendrive;booteable;
 StartupNotify=true
+StartupWMClass=sinergia-dd-burner

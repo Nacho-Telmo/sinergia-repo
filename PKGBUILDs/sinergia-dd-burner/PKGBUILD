@@ -1,14 +1,14 @@
-# Maintainer: Ignacio <Nacho-Telmo>
+# Maintainer: Nacho Telmo <sinergia.comunidad.linuxera@gmail.com>
 pkgname=sinergia-dd-burner
 pkgver=1.0.0
-pkgrel=6
+pkgrel=7
 pkgdesc="Grabador de imágenes ISO a unidades USB seguro y minimalista"
 arch=('any')
 url="https://github.com/Nacho-Telmo/Sinergia"
 license=('GPL3')
 depends=('python' 'python-pyqt6' 'coreutils')
 source=("app.py"
-        "dd-burner.png"
+        "logo.svg"
         "sinergia-dd-burner.desktop"
         "LICENSE")
 sha256sums=('SKIP'
@@ -19,14 +19,16 @@ sha256sums=('SKIP'
 package() {
     # 1. Crear directorios
     install -d "${pkgdir}/usr/lib/${pkgname}"
+    install -d "${pkgdir}/usr/share/${pkgname}"
     install -d "${pkgdir}/usr/bin"
     install -d "${pkgdir}/usr/share/applications"
-    install -d "${pkgdir}/usr/share/pixmaps"
+    install -d "${pkgdir}/usr/share/icons/hicolor/scalable/apps"
     install -d "${pkgdir}/usr/share/licenses/${pkgname}"
 
-    # 2. Instalar archivos desde la raíz
+    # 2. Instalar archivos
     install -m755 "${srcdir}/app.py" "${pkgdir}/usr/lib/${pkgname}/main.py"
-    install -m644 "${srcdir}/dd-burner.png" "${pkgdir}/usr/share/pixmaps/${pkgname}.png"
+    install -m644 "${srcdir}/logo.svg" "${pkgdir}/usr/share/${pkgname}/logo.svg"
+    install -m644 "${srcdir}/logo.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/${pkgname}.svg"
     install -m644 "${srcdir}/sinergia-dd-burner.desktop" "${pkgdir}/usr/share/applications/${pkgname}.desktop"
     install -m644 "${srcdir}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 

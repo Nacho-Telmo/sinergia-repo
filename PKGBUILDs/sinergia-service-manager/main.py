@@ -338,6 +338,27 @@ class SinergiaServiceManager(QMainWindow):
 
     return "sddm.service"
 
+  def _servicio_esta_realmente_activo(self, service: str) -> bool:
+    """Comprueba si el servicio está activo, incluyendo el estado real de UFW."""
+    res_active = subprocess.run(
+        ["systemctl", "is-active", service], capture_output=True, text=True
+    )
+    if res_active.stdout.strip() != "active":
+      return False
+
+    if service == "ufw.service":
+      try:
+        res_ufw = subprocess.run(
+            ["ufw", "status"], capture_output=True, text=True
+        )
+        salida = (res_ufw.stdout or "").lower()
+        if "status: inactive" in salida or "estado: inactivo" in salida:
+          return False
+      except Exception:
+        pass
+
+    return True
+
   def obtener_servicio_firewall(self) -> tuple[str, str]:
     """Detecta qué servicio de cortafuegos está activo, habilitado o instalado."""
     candidatos = [
@@ -348,10 +369,7 @@ class SinergiaServiceManager(QMainWindow):
     ]
 
     for unit, desc in candidatos:
-      res = subprocess.run(
-          ["systemctl", "is-active", unit], capture_output=True, text=True
-      )
-      if res.stdout.strip() == "active":
+      if self._servicio_esta_realmente_activo(unit):
         return unit, desc
 
     for unit, desc in candidatos:
@@ -463,10 +481,7 @@ class SinergiaServiceManager(QMainWindow):
 
       self.tabla.setRowCount(len(servicios_comunes))
       for row, (service, desc) in enumerate(servicios_comunes):
-        res_active = subprocess.run(
-            ["systemctl", "is-active", service], capture_output=True, text=True
-        )
-        activo = res_active.stdout.strip() == "active"
+        activo = self._servicio_esta_realmente_activo(service)
 
         res_enabled = subprocess.run(
             ["systemctl", "is-enabled", service], capture_output=True, text=True

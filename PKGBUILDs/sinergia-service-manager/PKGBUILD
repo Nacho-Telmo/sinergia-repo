@@ -1,7 +1,7 @@
 # Maintainer: Nacho Telmo <sinergia.comunidad.linuxera@gmail.com>
 pkgname=sinergia-service-manager
-pkgver=1.2.0
-pkgrel=9
+pkgver=1.3.0
+pkgrel=1
 pkgdesc="Gestor gráfico de servicios de systemd para Sinergia Linux con modo experto"
 arch=('any')
 url="https://nacho-telmo.github.io/sinergia-repo/"

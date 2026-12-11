@@ -7,7 +7,7 @@ import time
 
 os.environ["QT_QPA_PLATFORM"] = "xcb"
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QFont, QIcon
 from PyQt6.QtWidgets import (
     QApplication,
@@ -36,6 +36,7 @@ LOGO_CANDIDATES = [
 ]
 
 GUFW_PID_FILE = Path("/tmp/gufw.pid")
+LIVE_REFRESH_MS = 3000
 
 
 def load_service_icon() -> QIcon:
@@ -123,6 +124,7 @@ class SinergiaServiceManager(QMainWindow):
   def __init__(self, app_icon: QIcon | None = None):
     super().__init__()
     self.modo_experto = False
+    self._refrescando = False
     self.setProperty("class", "sinergia-service-manager")
 
     icon = (
@@ -138,6 +140,21 @@ class SinergiaServiceManager(QMainWindow):
     self.resize(760, 460)
     self.init_ui()
     self.cargar_servicios()
+    self._init_live_timer()
+
+  def _init_live_timer(self):
+    self.live_timer = QTimer(self)
+    self.live_timer.setInterval(LIVE_REFRESH_MS)
+    self.live_timer.timeout.connect(self._actualizar_en_caliente)
+    self.live_timer.start()
+
+  def _actualizar_en_caliente(self):
+    if self._refrescando or not self.isVisible() or self.isMinimized():
+      return
+    # Evita recargar mientras el usuario escribe activamente en el filtro de texto
+    if self.modo_experto and self.search_input.hasFocus():
+      return
+    self.cargar_servicios(preservar_seleccion=True)
 
   def init_ui(self):
     central_widget = QWidget()
@@ -226,7 +243,9 @@ class SinergiaServiceManager(QMainWindow):
     btn_layout = QHBoxLayout()
 
     btn_refresh = QPushButton("🔄 Actualizar")
-    btn_refresh.clicked.connect(self.cargar_servicios)
+    btn_refresh.clicked.connect(
+        lambda: self.cargar_servicios(preservar_seleccion=True)
+    )
     btn_layout.addWidget(btn_refresh)
 
     btn_status = QPushButton("📋 Estado / Log")
@@ -338,6 +357,22 @@ class SinergiaServiceManager(QMainWindow):
 
     return "sddm.service"
 
+  def _ufw_esta_activo(self) -> bool:
+    """Consulta el estado real de UFW usando ufw status o sudo -n ufw status."""
+    for cmd in (["ufw", "status"], ["sudo", "-n", "ufw", "status"]):
+      try:
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        salida = f"{res.stdout or ''}\n{res.stderr or ''}".lower()
+        if "status: inactive" in salida or "estado: inactivo" in salida:
+          return False
+        if "status: active" in salida or "estado: activo" in salida:
+          return True
+      except Exception:
+        continue
+    # Si no se puede consultar el estado real de UFW (por ej. falta sudo sin clave),
+    # no asumir que está activo si el servicio es de tipo oneshot.
+    return False
+
   def _servicio_esta_realmente_activo(self, service: str) -> bool:
     """Comprueba si el servicio está activo, incluyendo el estado real de UFW."""
     res_active = subprocess.run(
@@ -347,15 +382,7 @@ class SinergiaServiceManager(QMainWindow):
       return False
 
     if service == "ufw.service":
-      try:
-        res_ufw = subprocess.run(
-            ["ufw", "status"], capture_output=True, text=True
-        )
-        salida = (res_ufw.stdout or "").lower()
-        if "status: inactive" in salida or "estado: inactivo" in salida:
-          return False
-      except Exception:
-        pass
+      return self._ufw_esta_activo()
 
     return True
 
@@ -440,7 +467,11 @@ class SinergiaServiceManager(QMainWindow):
     lista = []
     for unit in sorted(estados_inicio.keys()):
       desc = descripciones.get(unit, unit.removesuffix(".service"))
-      activo = activos.get(unit, False)
+      activo = (
+          self._ufw_esta_activo()
+          if unit == "ufw.service"
+          else activos.get(unit, False)
+      )
       estado_init = estados_inicio.get(unit, "static")
       lista.append((unit, desc, activo, estado_init))
     return lista
@@ -456,76 +487,103 @@ class SinergiaServiceManager(QMainWindow):
       except Exception:
         pass
 
-  def cargar_servicios(self):
-    self.tabla.setRowCount(0)
+  def _seleccionar_servicio_por_nombre(self, nombre_servicio: str | None):
+    if not nombre_servicio:
+      return
+    for row in range(self.tabla.rowCount()):
+      item = self.tabla.item(row, 0)
+      if item and item.text() == nombre_servicio:
+        self.tabla.selectRow(row)
+        break
 
-    if not self.modo_experto:
-      dm_service = self.obtener_gestor_pantalla()
-      nombres_dm = {
-          "gdm.service": "Gestor de Sesión (GDM - GNOME)",
-          "sddm.service": "Gestor de Sesión (SDDM - KDE)",
-          "lightdm.service": "Gestor de Sesión (LightDM)",
-          "lxdm.service": "Gestor de Sesión (LXDM)",
+  def cargar_servicios(self, preservar_seleccion: bool = False):
+    if self._refrescando:
+      return
+    self._refrescando = True
+    try:
+      servicio_actual = None
+      if preservar_seleccion and self.tabla.currentRow() >= 0:
+        cur_item = self.tabla.item(self.tabla.currentRow(), 0)
+        if cur_item:
+          servicio_actual = cur_item.text()
+
+      self.tabla.setRowCount(0)
+
+      if not self.modo_experto:
+        dm_service = self.obtener_gestor_pantalla()
+        nombres_dm = {
+            "gdm.service": "Gestor de Sesión (GDM - GNOME)",
+            "sddm.service": "Gestor de Sesión (SDDM - KDE)",
+            "lightdm.service": "Gestor de Sesión (LightDM)",
+            "lxdm.service": "Gestor de Sesión (LXDM)",
+        }
+        dm_desc = nombres_dm.get(dm_service, f"Gestor de Sesión ({dm_service})")
+        fw_service, fw_desc = self.obtener_servicio_firewall()
+
+        servicios_comunes = [
+            ("NetworkManager.service", "Gestor de Red"),
+            ("bluetooth.service", "Servicio Bluetooth"),
+            ("cups.service", "Sistema de Impresión (CUPS)"),
+            ("sshd.service", "Servidor SSH"),
+            (dm_service, dm_desc),
+            (fw_service, fw_desc),
+        ]
+
+        self.tabla.setRowCount(len(servicios_comunes))
+        for row, (service, desc) in enumerate(servicios_comunes):
+          activo = self._servicio_esta_realmente_activo(service)
+
+          res_enabled = subprocess.run(
+              ["systemctl", "is-enabled", service],
+              capture_output=True,
+              text=True,
+          )
+          estado_init = res_enabled.stdout.strip()
+
+          if estado_init in {"enabled", "enabled-runtime", "linked"}:
+            inicio_txt = "🔒 Habilitado"
+          elif estado_init == "static":
+            inicio_txt = "📌 Estático"
+          elif estado_init == "masked":
+            inicio_txt = "🚫 Enmascarado"
+          else:
+            inicio_txt = "🔓 Deshabilitado"
+
+          estado_str = (
+              f"{'🟢 Activo' if activo else '🔴 Detenido'}  |  {inicio_txt}"
+          )
+          self.tabla.setItem(row, 0, QTableWidgetItem(service))
+          self.tabla.setItem(row, 1, QTableWidgetItem(desc))
+          self.tabla.setItem(row, 2, QTableWidgetItem(estado_str))
+
+        self._seleccionar_servicio_por_nombre(servicio_actual)
+        self.aplicar_filtros()
+        return
+
+      todos = self._obtener_todos_los_servicios()
+      self.tabla.setRowCount(len(todos))
+      etiquetas_inicio = {
+          "enabled": "🔒 Habilitado",
+          "enabled-runtime": "🔒 Habilitado",
+          "linked": "🔒 Habilitado",
+          "disabled": "🔓 Deshabilitado",
+          "static": "📌 Estático",
+          "indirect": "🔗 Indirecto",
+          "masked": "🚫 Enmascarado",
       }
-      dm_desc = nombres_dm.get(dm_service, f"Gestor de Sesión ({dm_service})")
-      fw_service, fw_desc = self.obtener_servicio_firewall()
-
-      servicios_comunes = [
-          ("NetworkManager.service", "Gestor de Red"),
-          ("bluetooth.service", "Servicio Bluetooth"),
-          ("cups.service", "Sistema de Impresión (CUPS)"),
-          ("sshd.service", "Servidor SSH"),
-          (dm_service, dm_desc),
-          (fw_service, fw_desc),
-      ]
-
-      self.tabla.setRowCount(len(servicios_comunes))
-      for row, (service, desc) in enumerate(servicios_comunes):
-        activo = self._servicio_esta_realmente_activo(service)
-
-        res_enabled = subprocess.run(
-            ["systemctl", "is-enabled", service], capture_output=True, text=True
-        )
-        estado_init = res_enabled.stdout.strip()
-
-        if estado_init in {"enabled", "enabled-runtime", "linked"}:
-          inicio_txt = "🔒 Habilitado"
-        elif estado_init == "static":
-          inicio_txt = "📌 Estático"
-        elif estado_init == "masked":
-          inicio_txt = "🚫 Enmascarado"
-        else:
-          inicio_txt = "🔓 Deshabilitado"
-
+      for row, (service, desc, activo, estado_init) in enumerate(todos):
+        init_txt = etiquetas_inicio.get(estado_init, f"⚙️ {estado_init}")
         estado_str = (
-            f"{'🟢 Activo' if activo else '🔴 Detenido'}  |  {inicio_txt}"
+            f"{'🟢 Activo' if activo else '🔴 Detenido'}  |  {init_txt}"
         )
         self.tabla.setItem(row, 0, QTableWidgetItem(service))
         self.tabla.setItem(row, 1, QTableWidgetItem(desc))
         self.tabla.setItem(row, 2, QTableWidgetItem(estado_str))
 
+      self._seleccionar_servicio_por_nombre(servicio_actual)
       self.aplicar_filtros()
-      return
-
-    todos = self._obtener_todos_los_servicios()
-    self.tabla.setRowCount(len(todos))
-    etiquetas_inicio = {
-        "enabled": "🔒 Habilitado",
-        "enabled-runtime": "🔒 Habilitado",
-        "linked": "🔒 Habilitado",
-        "disabled": "🔓 Deshabilitado",
-        "static": "📌 Estático",
-        "indirect": "🔗 Indirecto",
-        "masked": "🚫 Enmascarado",
-    }
-    for row, (service, desc, activo, estado_init) in enumerate(todos):
-      init_txt = etiquetas_inicio.get(estado_init, f"⚙️ {estado_init}")
-      estado_str = f"{'🟢 Activo' if activo else '🔴 Detenido'}  |  {init_txt}"
-      self.tabla.setItem(row, 0, QTableWidgetItem(service))
-      self.tabla.setItem(row, 1, QTableWidgetItem(desc))
-      self.tabla.setItem(row, 2, QTableWidgetItem(estado_str))
-
-    self.aplicar_filtros()
+    finally:
+      self._refrescando = False
 
   def ver_estado_log(self):
     fila = self.tabla.currentRow()
@@ -580,7 +638,7 @@ class SinergiaServiceManager(QMainWindow):
       subprocess.run(cmd, capture_output=True, text=True, check=True)
       self._limpiar_pid_huerfano_gufw(service)
       time.sleep(0.5)
-      self.cargar_servicios()
+      self.cargar_servicios(preservar_seleccion=True)
     except subprocess.CalledProcessError as e:
       QMessageBox.critical(
           self,

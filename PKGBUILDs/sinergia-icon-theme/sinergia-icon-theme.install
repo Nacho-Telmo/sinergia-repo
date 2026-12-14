@@ -1,0 +1,13 @@
+post_install() {
+    gtk-update-icon-cache -q -t -f /usr/share/icons/Sinergia 2>/dev/null || true
+    gtk-update-icon-cache -q -t -f /usr/share/icons/Sinergia-Dark 2>/dev/null || true
+}
+
+post_upgrade() {
+    post_install
+}
+
+post_remove() {
+    rm -f /usr/share/icons/Sinergia/icon-theme.cache
+    rm -f /usr/share/icons/Sinergia-Dark/icon-theme.cache
+}

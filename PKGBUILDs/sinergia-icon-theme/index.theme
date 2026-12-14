@@ -1,0 +1,14 @@
+[Icon Theme]
+Name=Sinergia
+Comment=Tema de iconos oficial de SinergiaLinux (variante clara)
+Inherits=Numix-Circle-Light,Numix-Light,Papirus,breeze,hicolor
+Example=folder
+
+Directories=apps/scalable
+
+[apps/scalable]
+Context=Applications
+Size=48
+MinSize=16
+MaxSize=512
+Type=Scalable

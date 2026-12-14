@@ -1,0 +1,54 @@
+# Maintainer: Ignacio Ezcurra (Nacho-Telmo)
+pkgname=sinergia-icon-theme
+pkgver=1.0.0
+pkgrel=2
+pkgdesc="Tema de iconos oficial de SinergiaLinux (variantes clara y oscura, basado en Numix Circle)"
+arch=('any')
+url="https://github.com/Nacho-Telmo/sinergia-repo"
+license=('GPL-3.0-or-later')
+depends=('numix-circle-icon-theme-git')
+optdepends=('papirus-icon-theme: respaldo adicional para iconos de sistema y carpetas oscuras')
+install="$pkgname.install"
+source=('index.theme' 'index-dark.theme')
+sha256sums=('SKIP' 'SKIP')
+
+package() {
+    local icondir_light="$pkgdir/usr/share/icons/Sinergia"
+    local icondir_dark="$pkgdir/usr/share/icons/Sinergia-Dark"
+
+    install -Dm644 "$srcdir/index.theme" "$icondir_light/index.theme"
+    install -Dm644 "$srcdir/index-dark.theme" "$icondir_dark/index.theme"
+    install -dm755 "$icondir_light/apps/scalable"
+
+    # Recolecta automaticamente los SVG de cada PKGBUILD sinergia-* en el repo
+    local repo_pkbuilds="$startdir/.."
+    for appdir in "$repo_pkbuilds"/sinergia-*; do
+        local appname
+        appname="$(basename "$appdir")"
+        [ "$appname" = "$pkgname" ] && continue
+
+        local svg=""
+        if [ -f "$appdir/logo.svg" ]; then
+            svg="$appdir/logo.svg"
+        elif [ -f "$appdir/$appname.svg" ]; then
+            svg="$appdir/$appname.svg"
+        elif [ -f "$appdir/welcome.svg" ]; then
+            svg="$appdir/welcome.svg"
+        fi
+
+        if [ -n "$svg" ]; then
+            install -Dm644 "$svg" "$icondir_light/apps/scalable/${appname}.svg"
+        fi
+    done
+
+    # Iconos del lanzador/menu (ArcMenu / barra)
+    local assets_dir="$HOME/sinergia-installer/iso-profile-snapshot/airootfs-assets"
+    for extra_svg in sinergia-arcmenu.svg sinergia-arcmenu-symbolic.svg; do
+        if [ -f "$assets_dir/$extra_svg" ]; then
+            install -Dm644 "$assets_dir/$extra_svg" "$icondir_light/apps/scalable/$extra_svg"
+        fi
+    done
+
+    # Enlaza apps/ hacia Sinergia para no duplicar los SVG en el paquete
+    ln -s ../Sinergia/apps "$icondir_dark/apps"
+}

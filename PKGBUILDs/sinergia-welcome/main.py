@@ -595,7 +595,7 @@ class SinergiaWelcome(QMainWindow):
     def on_update_clicked(self):
         cmd = (
             "sudo pacman -Syu --noconfirm && "
-            "{ command -v yay >/dev/null 2>&1 && yay -Syu --noconfirm || true; } && "
+            "{ if command -v yay >/dev/null 2>&1; then yay -Syu --noconfirm; elif command -v paru >/dev/null 2>&1; then paru -Syu --noconfirm; fi; } && "
             "echo '' && echo '¡Actualización completada con éxito!' && sleep 8"
         )
         self.run_in_terminal(cmd)

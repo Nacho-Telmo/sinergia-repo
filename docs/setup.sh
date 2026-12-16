@@ -66,7 +66,10 @@ if [ $success -eq 0 ]; then
 fi
 
 # Agregar sinergia-keyring
-pacman -S --noconfirm --needed sinergia-keyring yay sinergia-welcome
+pacman -S --noconfirm --needed sinergia-keyring sinergia-welcome
+if ! command -v yay >/dev/null 2>&1 && ! command -v paru >/dev/null 2>&1; then
+  pacman -S --noconfirm --needed yay || pacman -S --noconfirm --needed paru || true
+fi
 
 
 

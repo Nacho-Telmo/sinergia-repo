@@ -157,6 +157,14 @@ def get_installed_packages() -> set[str]:
         return set()
 
 
+def detect_aur_helper() -> str | None:
+    """Detecta cualquiera de los helpers de AUR soportados (yay o paru)."""
+    for helper in ("yay", "paru"):
+        if shutil.which(helper):
+            return helper
+    return None
+
+
 class AURTableModel(QAbstractTableModel):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -318,6 +326,7 @@ class SinergiaAURWindow(QMainWindow):
 
         self.selected_package_name = None
         self.is_package_installed = False
+        self.aur_helper = detect_aur_helper()
         self.search_worker = None
         self.pkgbuild_worker = None
         self.refresh_worker = None
@@ -329,6 +338,7 @@ class SinergiaAURWindow(QMainWindow):
         self.pkgbuild_timer.timeout.connect(self._start_pkgbuild_fetch)
 
         self.init_ui()
+        self._sync_helper_state()
 
     def init_ui(self):
         central_widget = QWidget()
@@ -437,6 +447,15 @@ class SinergiaAURWindow(QMainWindow):
         self.setStatusBar(self.status_bar)
         self.status_bar.showMessage("Listo para buscar en AUR.")
 
+    def _sync_helper_state(self):
+        self.aur_helper = detect_aur_helper()
+        if self.aur_helper:
+            self.install_btn.setToolTip(f"Instalar usando {self.aur_helper}")
+            self.status_bar.showMessage(f"Listo para buscar en AUR (helper detectado: {self.aur_helper}).")
+        else:
+            self.install_btn.setToolTip("Requiere 'yay' o 'paru' instalado")
+            self.status_bar.showMessage("Listo para buscar en AUR (sin helper 'yay' ni 'paru' detectado).")
+
     def perform_search(self):
         query = self.search_input.text().strip()
         if not query:
@@ -476,6 +495,7 @@ class SinergiaAURWindow(QMainWindow):
             self.status_bar.showMessage(f"Se encontraron {len(results)} paquete(s) en AUR.")
 
     def refresh_installed_hot(self):
+        self._sync_helper_state()
         if self.model.rowCount() == 0:
             return
         if self.refresh_worker and self.refresh_worker.isRunning():
@@ -612,24 +632,19 @@ class SinergiaAURWindow(QMainWindow):
         if not self.selected_package_name:
             return
 
-        helper = None
-        if shutil.which("yay"):
-            helper = "yay"
-        elif shutil.which("paru"):
-            helper = "paru"
-
+        helper = detect_aur_helper()
         if not helper:
             QMessageBox.warning(
                 self,
                 "Falta asistente de AUR",
-                "No se encontró 'yay' ni 'paru' en el sistema. Necesitás tener uno instalado para compilar e instalar paquetes.",
+                "No se encontró 'yay' ni 'paru' en el sistema. Instalá uno de los dos para compilar e instalar paquetes de AUR.",
             )
             return
 
         cmd = [helper, "-S", "--noconfirm", self.selected_package_name]
         proc = self.run_in_terminal(cmd)
         if proc:
-            self._watch_process_hot_refresh(proc, self.selected_package_name, "Instalación")
+            self._watch_process_hot_refresh(proc, self.selected_package_name, f"Instalación ({helper})")
 
     def uninstall_selected_package(self):
         if not self.selected_package_name:

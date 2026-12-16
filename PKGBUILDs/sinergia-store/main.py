@@ -1,3 +1,10 @@
+def get_aur_helper() -> str | None:
+    for helper in ("yay", "paru"):
+        if shutil.which(helper):
+            return helper
+    return None
+
+
 #!/usr/bin/env python3
 import os
 import sys
@@ -137,12 +144,12 @@ class SinergiaStore(QMainWindow):
             ("🔒 Signal", "Mensajería privada rápida y segura", "signal-desktop", "sudo pacman -S --noconfirm signal-desktop", "sudo pacman -Rns --noconfirm signal-desktop", "Internet", "Arch Extra"),
             ("💬 ZapZap", "Cliente de escritorio para WhatsApp", "zapzap", "sudo pacman -S --noconfirm zapzap", "sudo pacman -Rns --noconfirm zapzap", "Internet", "Chaotic-AUR"),
             ("💬 Discord", "Chat de voz y comunidades gamer/dev", "discord", "sudo pacman -S --noconfirm discord", "sudo pacman -Rns --noconfirm discord", "Gamer", "Arch Extra"),
-            ("🎮 Heroic Launcher", "Lanzador de juegos de Epic, GOG y Amazon", "heroic-games-launcher-bin", "yay -S --noconfirm heroic-games-launcher-bin", "yay -R --noconfirm heroic-games-launcher-bin", "Gamer", "AUR"),
-            ("🎵 Spotify", "Música y streaming en línea", "spotify", "yay -S --noconfirm spotify", "yay -R --noconfirm spotify", "Multimedia", "Chaotic-AUR"),
+            ("🎮 Heroic Launcher", "Lanzador de juegos de Epic, GOG y Amazon", "heroic-games-launcher-bin", "__AUR_INSTALL__ heroic-games-launcher-bin", "__AUR_REMOVE__ heroic-games-launcher-bin", "Gamer", "AUR"),
+            ("🎵 Spotify", "Música y streaming en línea", "spotify", "__AUR_INSTALL__ spotify", "__AUR_REMOVE__ spotify", "Multimedia", "Chaotic-AUR"),
             ("🎬 Haruna", "Reproductor multimedia basado en mpv", "haruna", "sudo pacman -S --noconfirm haruna", "sudo pacman -Rns --noconfirm haruna", "Multimedia", "Arch Extra"),
             ("📹 OBS Studio", "Grabador de pantalla y estudio de streaming", "obs-studio", "sudo pacman -S --noconfirm obs-studio", "sudo pacman -Rns --noconfirm obs-studio", "Multimedia", "Arch Extra"),
             ("📥 Sinergia YT-DLP", "Interfaz gráfica en PyQt6 para yt-dlp", "sinergia-ytdlp-gui", "sudo pacman -S --noconfirm sinergia-ytdlp-gui", "sudo pacman -Rns --noconfirm sinergia-ytdlp-gui", "Multimedia", "Sinergia Repo"),
-            ("📝 Visual Studio Code", "Editor de código y extensiones", "visual-studio-code-bin", "yay -S --noconfirm visual-studio-code-bin", "yay -R --noconfirm visual-studio-code-bin", "Desarrollo", "Chaotic-AUR"),
+            ("📝 Visual Studio Code", "Editor de código y extensiones", "visual-studio-code-bin", "__AUR_INSTALL__ visual-studio-code-bin", "__AUR_REMOVE__ visual-studio-code-bin", "Desarrollo", "Chaotic-AUR"),
             ("📓 Obsidian", "Gestor de notas y bases de conocimiento Markdown", "obsidian", "sudo pacman -S --noconfirm obsidian", "sudo pacman -Rns --noconfirm obsidian", "Desarrollo", "Arch Extra"),
             ("📊 OnlyOffice", "Suite de oficina compatible con Office", "onlyoffice-bin", "sudo pacman -S --noconfirm onlyoffice-bin", "sudo pacman -Rns --noconfirm onlyoffice-bin", "Oficina", "Chaotic-AUR"),
             ("📥 qBitTorrent", "Cliente de torrents rápido y liviano", "qbittorrent", "sudo pacman -S --noconfirm qbittorrent", "sudo pacman -Rns --noconfirm qbittorrent", "Internet", "Arch Extra"),
@@ -483,7 +490,10 @@ class SinergiaStore(QMainWindow):
 
     def execute_action(self, pkg_name, install_cmd, remove_cmd):
         installed = self.check_if_installed(pkg_name)
-        cmd = remove_cmd if installed else install_cmd
+        raw_cmd = remove_cmd if installed else install_cmd
+        cmd = self._resolve_shell_cmd(raw_cmd)
+        if not cmd:
+            return
         action_name = "Desinstalación" if installed else "Instalación"
 
         full_cmd = f"{cmd}; echo ''; echo '¡{action_name} finalizada! Cerrando terminal en 3 segundos...'; sleep 3"
@@ -498,9 +508,15 @@ class SinergiaStore(QMainWindow):
         for info in self.app_cards:
             if info['chk'].isChecked():
                 if self.check_if_installed(info['pkg_name']):
-                    removals.append(info['remove_cmd'])
+                    resolved = self._resolve_shell_cmd(info['remove_cmd'])
+                    if not resolved:
+                        return
+                    removals.append(resolved)
                 else:
-                    installs.append(info['install_cmd'])
+                    resolved = self._resolve_shell_cmd(info['install_cmd'])
+                    if not resolved:
+                        return
+                    installs.append(resolved)
 
         all_cmds = []
         if installs:
@@ -524,9 +540,39 @@ class SinergiaStore(QMainWindow):
             print(f"Error al ejecutar operaciones por lote: {e}")
 
 
+    def _resolve_shell_cmd(self, raw_cmd: str, require_helper_for_remove: bool = False) -> str | None:
+        parts = raw_cmd.split()
+        if not parts:
+            return None
+        if parts[0] == "__AUR_INSTALL__":
+            helper = get_aur_helper()
+            if not helper:
+                QMessageBox.warning(
+                    self,
+                    "Falta asistente de AUR",
+                    "No se encontró 'yay' ni 'paru' en el sistema. Instalá uno de los dos para instalar este paquete.",
+                )
+                return None
+            return " ".join([helper, "-S", "--noconfirm"] + parts[1:])
+        if parts[0] == "__AUR_REMOVE__":
+            helper = get_aur_helper()
+            if helper:
+                return " ".join([helper, "-R", "--noconfirm"] + parts[1:])
+            if require_helper_for_remove:
+                QMessageBox.warning(
+                    self,
+                    "Falta asistente de AUR",
+                    "No se encontró 'yay' ni 'paru' en el sistema.",
+                )
+                return None
+            return " ".join(["sudo", "pacman", "-Rns", "--noconfirm"] + parts[1:])
+        return raw_cmd
+
+
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     app.setDesktopFileName("sinergia-store")
     window = SinergiaStore()
     window.show()
     sys.exit(app.exec())
+

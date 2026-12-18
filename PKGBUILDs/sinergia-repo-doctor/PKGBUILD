@@ -1,0 +1,34 @@
+pkgname=sinergia-repo-doctor
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Diagnóstico y reparación guiada de pacman, repositorios y keyrings para Sinergia"
+arch=('any')
+url="https://github.com/Nacho-Telmo/sinergia-repo"
+license=('GPL3')
+depends=('python' 'python-pyqt6')
+optdepends=(
+    'pacman-contrib: limpieza de caché con paccache y revisión de .pacnew con pacdiff'
+    'meld: comparación visual de archivos .pacnew'
+    'yay: asistente de AUR'
+    'paru: asistente de AUR'
+)
+source=(
+    'main.py'
+    'logo.svg'
+    'sinergia-repo-doctor.desktop'
+)
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+package() {
+    install -Dm755 "$srcdir/main.py" "$pkgdir/usr/share/$pkgname/main.py"
+    install -Dm644 "$srcdir/logo.svg" "$pkgdir/usr/share/$pkgname/logo.svg"
+    install -Dm644 "$srcdir/logo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/$pkgname.svg"
+    install -Dm644 "$srcdir/$pkgname.desktop" "$pkgdir/usr/share/applications/$pkgname.desktop"
+
+    install -d "$pkgdir/usr/bin"
+    cat <<'LAUNCHER' > "$pkgdir/usr/bin/$pkgname"
+#!/bin/sh
+exec python3 /usr/share/sinergia-repo-doctor/main.py "$@"
+LAUNCHER
+    chmod 755 "$pkgdir/usr/bin/$pkgname"
+}

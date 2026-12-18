@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Sinergia Repo Doctor
+Comment=Diagnóstico y reparación guiada de pacman, repositorios y keyrings
+Exec=sinergia-repo-doctor
+Icon=sinergia-repo-doctor
+Terminal=false
+Categories=System;Settings;
+Keywords=pacman;repo;doctor;keyring;chaotic;aur;sinergia;
+StartupWMClass=sinergia-repo-doctor

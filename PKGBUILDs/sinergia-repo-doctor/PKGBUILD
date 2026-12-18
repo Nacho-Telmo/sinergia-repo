@@ -1,6 +1,6 @@
 pkgname=sinergia-repo-doctor
 pkgver=1.0.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Diagnóstico y reparación guiada de pacman, repositorios y keyrings para Sinergia"
 arch=('any')
 url="https://github.com/Nacho-Telmo/sinergia-repo"

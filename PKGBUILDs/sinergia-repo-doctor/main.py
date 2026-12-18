@@ -26,6 +26,22 @@ PACMAN_DB_LOCK = "/var/lib/pacman/db.lck"
 PACMAN_CONF = "/etc/pacman.conf"
 PACMAN_LOG = "/var/log/pacman.log"
 
+LOGO_CANDIDATES = [
+    "/usr/share/sinergia-repo-doctor/logo.svg",
+    "/usr/share/icons/hicolor/scalable/apps/sinergia-repo-doctor.svg",
+    "/usr/share/pixmaps/sinergia-repo-doctor.svg",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.svg"),
+]
+
+
+def load_doctor_icon() -> QIcon:
+    for path in LOGO_CANDIDATES:
+        if os.path.exists(path):
+            icon = QIcon(path)
+            if not icon.isNull():
+                return icon
+    return QIcon.fromTheme("sinergia-repo-doctor")
+
 
 @dataclass
 class CheckResult:
@@ -210,20 +226,60 @@ class DoctorWorker(QThread):
                 )
             )
 
-        # 5. Reloj / NTP
-        rc_ntp, ntp_out, _ = run_cmd(["timedatectl", "show", "-p", "NTPSynchronized", "--value"])
-        synced = rc_ntp == 0 and ntp_out.strip().lower() == "yes"
-        results.append(
-            CheckResult(
-                key="clock",
-                title="Sincronización horaria (NTP)",
-                status="OK" if synced else "WARN",
-                summary="Reloj sincronizado." if synced else "NTP no reporta sincronización activa.",
-                detail="Un desfasaje horario grande rompe TLS y firmas GPG.",
-                fix_cmd=None if synced else "sudo timedatectl set-ntp true",
-                fix_label="Activar NTP",
-            )
+        # 5. Reloj / NTP (tolerante con estados de systemd-timesyncd / chronyd en VMs)
+        rc_ntp_sync, ntp_sync_out, _ = run_cmd(
+            ["timedatectl", "show", "-p", "NTPSynchronized", "--value"]
         )
+        rc_ntp_unit, ntp_unit_out, _ = run_cmd(
+            ["timedatectl", "show", "-p", "NTP", "--value"]
+        )
+        rc_timesyncd, timesyncd_out, _ = run_cmd(
+            ["systemctl", "is-active", "systemd-timesyncd"]
+        )
+        rc_chrony, chrony_out, _ = run_cmd(
+            ["systemctl", "is-active", "chronyd"]
+        )
+
+        is_synced = rc_ntp_sync == 0 and ntp_sync_out.strip().lower() == "yes"
+        ntp_enabled = rc_ntp_unit == 0 and ntp_unit_out.strip().lower() == "yes"
+        active_service = None
+        if rc_timesyncd == 0 and timesyncd_out.strip() == "active":
+            active_service = "systemd-timesyncd"
+        elif rc_chrony == 0 and chrony_out.strip() == "active":
+            active_service = "chronyd"
+
+        if is_synced:
+            results.append(
+                CheckResult(
+                    key="clock",
+                    title="Sincronización horaria (NTP)",
+                    status="OK",
+                    summary="Reloj sincronizado por NTP.",
+                    detail="Un desfasaje horario grande rompe TLS y firmas GPG.",
+                )
+            )
+        elif ntp_enabled and active_service:
+            results.append(
+                CheckResult(
+                    key="clock",
+                    title="Sincronización horaria (NTP)",
+                    status="OK",
+                    summary=f"Servicio NTP activo ({active_service}).",
+                    detail="NTP habilitado; NTPSynchronized aún no reportó 'yes' en D-Bus.",
+                )
+            )
+        else:
+            results.append(
+                CheckResult(
+                    key="clock",
+                    title="Sincronización horaria (NTP)",
+                    status="WARN",
+                    summary="NTP no reporta sincronización activa.",
+                    detail="Un desfasaje horario grande rompe TLS y firmas GPG.",
+                    fix_cmd="sudo systemctl enable --now systemd-timesyncd && sudo timedatectl set-ntp true",
+                    fix_label="Activar NTP",
+                )
+            )
 
         # 6. Espacio en disco (/)
         usage = shutil.disk_usage("/")
@@ -305,6 +361,9 @@ class CommandPreviewDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(f"Confirmar acción - {title}")
         self.setFixedSize(480, 220)
+        icon = load_doctor_icon()
+        if not icon.isNull():
+            self.setWindowIcon(icon)
         self.setStyleSheet("background-color: #1e1e1e; color: #ffffff;")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 18, 18, 18)
@@ -330,24 +389,6 @@ class CommandPreviewDialog(QDialog):
         row.addWidget(btn_cancel)
         row.addWidget(btn_run)
         layout.addLayout(row)
-
-
-
-LOGO_CANDIDATES = [
-    "/usr/share/sinergia-repo-doctor/logo.svg",
-    "/usr/share/icons/hicolor/scalable/apps/sinergia-repo-doctor.svg",
-    "/usr/share/pixmaps/sinergia-repo-doctor.svg",
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.svg"),
-]
-
-
-def load_doctor_icon() -> QIcon:
-    for path in LOGO_CANDIDATES:
-        if os.path.exists(path):
-            icon = QIcon(path)
-            if not icon.isNull():
-                return icon
-    return QIcon.fromTheme("sinergia-repo-doctor")
 
 
 class RepoDoctorWindow(QMainWindow):

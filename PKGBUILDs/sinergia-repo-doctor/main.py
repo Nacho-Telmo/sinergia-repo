@@ -297,7 +297,7 @@ class DoctorWorker(QThread):
                 status=st,
                 summary=f"{free_gb:.1f} GiB disponibles",
                 detail="Recomendado mantener margen libre antes de actualizaciones grandes.",
-                fix_cmd="paccache -rk2" if shutil.which("paccache") else None,
+                fix_cmd="sudo paccache -rk2" if shutil.which("paccache") else None,
                 fix_label="Limpiar caché (2)",
             )
         )
@@ -328,7 +328,7 @@ class DoctorWorker(QThread):
                     status="WARN",
                     summary=f"{len(pacnew_files)} archivo(s) .pacnew detectado(s).",
                     detail="\n".join(pacnew_files[:8]),
-                    fix_cmd="DIFFPROG=meld pacdiff" if shutil.which("meld") else "pacdiff",
+                    fix_cmd="sudo DIFFPROG=meld pacdiff" if shutil.which("meld") else "sudo pacdiff",
                     fix_label="Abrir pacdiff",
                 )
             )

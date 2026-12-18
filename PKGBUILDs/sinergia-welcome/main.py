@@ -516,6 +516,7 @@ class SinergiaWelcome(QMainWindow):
             ("top", "Sinergia Top", "Monitor TUI", self.on_top_clicked, "normal"),
             ("codec", "Codec Fixer", "Reparar multimedia", self.on_codec_clicked, "normal"),
             ("peripherals", "Periféricos", "Impresoras y más", self.on_perifericos_clicked, "normal"),
+            ("doctor", "Repo Doctor", "Diagnóstico de pacman", self.on_repo_doctor_clicked, "normal"),
         ]
 
         self.grid_buttons = []
@@ -646,6 +647,10 @@ class SinergiaWelcome(QMainWindow):
     @pyqtSlot()
     def on_perifericos_clicked(self):
         self.run_app("sinergia-perifericos")
+
+    @pyqtSlot()
+    def on_repo_doctor_clicked(self):
+        self.run_app("sinergia-repo-doctor")
 
     @pyqtSlot()
     def on_info_clicked(self):

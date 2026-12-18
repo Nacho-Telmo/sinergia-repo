@@ -26,6 +26,12 @@ PACMAN_DB_LOCK = "/var/lib/pacman/db.lck"
 PACMAN_CONF = "/etc/pacman.conf"
 PACMAN_LOG = "/var/log/pacman.log"
 
+STATUS_LABELS = {
+    "OK": "CORRECTO",
+    "WARN": "AVISO",
+    "ERROR": "ERROR",
+}
+
 LOGO_CANDIDATES = [
     "/usr/share/sinergia-repo-doctor/logo.svg",
     "/usr/share/icons/hicolor/scalable/apps/sinergia-repo-doctor.svg",
@@ -79,7 +85,7 @@ class DoctorWorker(QThread):
 
     def run(self):
         results: list[CheckResult] = []
-        report_lines: list[str] = ["=== Sinergia Repo Doctor Report ==="]
+        report_lines: list[str] = ["=== Reporte de Sinergia Repo Doctor ==="]
 
         # 1. Lock de pacman
         lock_exists = os.path.exists(PACMAN_DB_LOCK)
@@ -349,7 +355,8 @@ class DoctorWorker(QThread):
                 log_tail = f"No se pudo leer pacman.log: {exc}"
 
         for r in results:
-            report_lines.append(f"[{r.status}] {r.title}: {r.summary}")
+            status_label = STATUS_LABELS.get(r.status, r.status)
+            report_lines.append(f"[{status_label}] {r.title}: {r.summary}")
         report_lines.append("\n--- Últimos avisos pacman.log ---")
         report_lines.append(log_tail)
 
@@ -476,8 +483,9 @@ class RepoDoctorWindow(QMainWindow):
             row = QHBoxLayout(card)
             row.setContentsMargins(14, 12, 14, 12)
 
-            badge = QLabel(r.status)
-            badge.setFixedWidth(64)
+            status_label = STATUS_LABELS.get(r.status, r.status)
+            badge = QLabel(status_label)
+            badge.setFixedWidth(92)
             badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
             badge.setStyleSheet(f"background-color: {colors.get(r.status, '#444')}; color: white; font-weight: bold; border-radius: 5px; padding: 4px;")
             row.addWidget(badge)

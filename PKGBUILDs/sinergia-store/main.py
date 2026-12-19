@@ -318,7 +318,7 @@ class SinergiaStore(QMainWindow):
             ("📊 MangoHud", "Overlay de rendimiento (FPS, CPU, GPU) para juegos", "mangohud", "sudo pacman -S --noconfirm mangohud", "sudo pacman -Rns --noconfirm mangohud", "Gamer", "Arch Extra"),
 
             # Editores y herramientas de desarrollo
-            ("📝 Visual Studio Code", "Editor de código y extensiones", "visual-studio-code-bin", "__AUR_INSTALL__ visual-studio-code-bin", "__AUR_REMOVE__ visual-studio-code-bin", "Desarrollo", "Chaotic-AUR"),
+            ("📝 Visual Studio Code", "Editor de código y extensiones", "visual-studio-code-bin", "sudo pacman -S --noconfirm chaotic-aur/visual-studio-code-bin", "sudo pacman -Rns --noconfirm visual-studio-code-bin", "Desarrollo", "Chaotic-AUR"),
             ("🔀 Meld", "Comparación visual de archivos, carpetas y Git", "meld", "sudo pacman -S --noconfirm meld", "sudo pacman -Rns --noconfirm meld", "Desarrollo", "Arch Extra"),
         ]
 

@@ -1,7 +1,7 @@
 # Maintainer: Nacho Telmo <sinergia.comunidad.linuxera@gmail.com>
 pkgname=sinergia-store
 pkgver=1.6.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Tienda de aplicaciones esenciales de Sinergia para Arch Linux"
 arch=('any')
 url="https://github.com/Nacho-Telmo/Sinergia"

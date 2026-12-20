@@ -1,0 +1,16 @@
+pkgname=sinergia-radio-m3u
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Reproductor de radios M3U y streaming en PyQt6 con mpv"
+arch=('any')
+license=('GPL3')
+depends=('python' 'python-pyqt6' 'mpv')
+source=('main.py' 'sinergia-radio-m3u.desktop' 'logo.svg')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+package() {
+    install -Dm755 "$srcdir/main.py" "$pkgdir/usr/bin/sinergia-radio-m3u"
+    install -Dm644 "$srcdir/sinergia-radio-m3u.desktop" "$pkgdir/usr/share/applications/sinergia-radio-m3u.desktop"
+    install -Dm644 "$srcdir/logo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/sinergia-radio-m3u.svg"
+    install -Dm644 "$srcdir/logo.svg" "$pkgdir/usr/share/sinergia-radio-m3u/logo.svg"
+}

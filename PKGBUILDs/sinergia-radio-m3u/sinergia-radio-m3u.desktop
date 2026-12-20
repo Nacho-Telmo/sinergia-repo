@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Sinergia Radio M3U
+Comment=Reproductor de radios M3U y streaming en PyQt6 con mpv
+Exec=sinergia-radio-m3u
+Icon=sinergia-radio-m3u
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+StartupNotify=true

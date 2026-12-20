@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#26c6da"/>
+      <stop offset="100%" stop-color="#00838f"/>
+    </linearGradient>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e1e1e"/>
+      <stop offset="100%" stop-color="#121212"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Círculo principal (el exterior queda transparente) -->
+  <circle cx="128" cy="128" r="116" fill="url(#bgGrad)" stroke="url(#ringGrad)" stroke-width="10"/>
+
+  <!-- Anillo interior sutil -->
+  <circle cx="128" cy="128" r="98" fill="none" stroke="#00acc1" stroke-width="2" opacity="0.3"/>
+
+  <!-- Ondas de transmisión izquierda -->
+  <path d="M84 156 A62 62 0 0 1 84 68" fill="none" stroke="url(#ringGrad)" stroke-width="9" stroke-linecap="round"/>
+  <path d="M101 139 A38 38 0 0 1 101 85" fill="none" stroke="#26c6da" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- Ondas de transmisión derecha -->
+  <path d="M172 156 A62 62 0 0 0 172 68" fill="none" stroke="url(#ringGrad)" stroke-width="9" stroke-linecap="round"/>
+  <path d="M155 139 A38 38 0 0 0 155 85" fill="none" stroke="#26c6da" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- Mástil y núcleo de la antena -->
+  <line x1="128" y1="112" x2="128" y2="188" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+  <line x1="104" y1="188" x2="152" y2="188" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="128" cy="112" r="13" fill="#ffffff"/>
+</svg>

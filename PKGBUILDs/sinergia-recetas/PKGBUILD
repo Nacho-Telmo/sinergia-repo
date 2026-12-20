@@ -1,0 +1,16 @@
+pkgname=sinergia-recetas
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Gestor de recetas de cocina en PyQt6 para SinergiaLinux"
+arch=('any')
+license=('GPL3')
+depends=('python' 'python-pyqt6')
+source=('main.py' 'sinergia-recetas.desktop' 'logo.svg')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+package() {
+    install -Dm755 "$srcdir/main.py" "$pkgdir/usr/bin/sinergia-recetas"
+    install -Dm644 "$srcdir/sinergia-recetas.desktop" "$pkgdir/usr/share/applications/sinergia-recetas.desktop"
+    install -Dm644 "$srcdir/logo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/sinergia-recetas.svg"
+    install -Dm644 "$srcdir/logo.svg" "$pkgdir/usr/share/sinergia-recetas/logo.svg"
+}

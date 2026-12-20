@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Sinergia Recetas
+Comment=Recetario de cocina con ingredientes, preparación, temperatura y tiempos de cocción
+Exec=/usr/bin/sinergia-recetas
+Icon=sinergia-recetas
+Terminal=false
+Type=Application
+Categories=Utility;Office;
+StartupWMClass=sinergia-recetas
+Keywords=recetas;cocina;ingredientes;sinergia;

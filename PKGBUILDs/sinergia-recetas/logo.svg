@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1f2428" />
+      <stop offset="100%" stop-color="#121212" />
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#26c6da" />
+      <stop offset="100%" stop-color="#00838f" />
+    </linearGradient>
+  </defs>
+
+  
+  <circle cx="128" cy="128" r="118" fill="url(#bgGrad)" stroke="url(#accentGrad)" stroke-width="10" />
+
+  
+  
+  <path d="M104 70 C100 60, 108 54, 104 44" fill="none" stroke="#26c6da" stroke-width="6" stroke-linecap="round" />
+  <path d="M128 66 C124 56, 132 50, 128 40" fill="none" stroke="#26c6da" stroke-width="6" stroke-linecap="round" />
+  <path d="M152 70 C148 60, 156 54, 152 44" fill="none" stroke="#26c6da" stroke-width="6" stroke-linecap="round" />
+
+  
+  <circle cx="128" cy="86" r="9" fill="#00acc1" />
+  <path d="M68 128 C68 96, 188 96, 188 128 Z" fill="url(#accentGrad)" />
+
+  
+  <path d="M60 138 H196 L186 184 C184 194, 176 200, 166 200 H90 C80 200, 72 194, 70 184 Z" fill="#1e2226" stroke="#26c6da" stroke-width="7" stroke-linejoin="round" />
+
+  
+  <line x1="46" y1="146" x2="62" y2="146" stroke="#26c6da" stroke-width="8" stroke-linecap="round" />
+  <line x1="194" y1="146" x2="210" y2="146" stroke="#26c6da" stroke-width="8" stroke-linecap="round" />
+
+  
+  <circle cx="128" cy="168" r="10" fill="#00acc1" />
+</svg>

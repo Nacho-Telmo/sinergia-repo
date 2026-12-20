@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#26c6da" />
+      <stop offset="100%" stop-color="#00838f" />
+    </linearGradient>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e1e1e" />
+      <stop offset="100%" stop-color="#121212" />
+    </linearGradient>
+  </defs>
+
+  
+  <circle cx="128" cy="128" r="116" fill="url(#bgGrad)" stroke="url(#ringGrad)" stroke-width="10" />
+
+  
+  <circle cx="128" cy="128" r="98" fill="none" stroke="#00acc1" stroke-width="2" opacity="0.3" />
+
+  
+  <path d="M128 192
+           C128 192 64 150 64 102
+           C64 81 80 66 99 66
+           C112 66 122 73 128 84
+           C134 73 144 66 157 66
+           C176 66 192 81 192 102
+           C192 150 128 192 128 192 Z" fill="none" stroke="url(#ringGrad)" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" />
+
+  
+  <polyline points="42,126 88,126 102,102 118,150 134,88 148,136 158,126 214,126" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

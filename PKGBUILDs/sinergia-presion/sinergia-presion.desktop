@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Sinergia Presión
+Comment=Registro de presión arterial (08:00 y 20:00), pulsaciones y reporte PDF
+Exec=/usr/bin/sinergia-presion
+Icon=sinergia-presion
+Terminal=false
+Type=Application
+Categories=Utility;Office;
+StartupWMClass=sinergia-presion
+Keywords=presion;arterial;pulso;salud;reporte;pdf;sinergia;

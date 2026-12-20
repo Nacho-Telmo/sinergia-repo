@@ -1,0 +1,16 @@
+pkgname=sinergia-presion
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Registro de presión arterial y pulsaciones en PyQt6 con exportación a PDF"
+arch=('any')
+license=('GPL3')
+depends=('python' 'python-pyqt6')
+source=('main.py' 'sinergia-presion.desktop' 'logo.svg')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+package() {
+    install -Dm755 "$srcdir/main.py" "$pkgdir/usr/bin/sinergia-presion"
+    install -Dm644 "$srcdir/sinergia-presion.desktop" "$pkgdir/usr/share/applications/sinergia-presion.desktop"
+    install -Dm644 "$srcdir/logo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/sinergia-presion.svg"
+    install -Dm644 "$srcdir/logo.svg" "$pkgdir/usr/share/sinergia-presion/logo.svg"
+}

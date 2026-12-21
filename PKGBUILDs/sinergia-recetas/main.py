@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from datetime import datetime
 import json
 import os
 import sys
@@ -9,6 +10,7 @@ from PyQt6.QtWidgets import (
     QApplication,
     QComboBox,
     QDialog,
+    QFileDialog,
     QFormLayout,
     QFrame,
     QHBoxLayout,
@@ -22,11 +24,13 @@ from PyQt6.QtWidgets import (
     QSplitter,
     QTextEdit,
     QVBoxLayout,
+    QMenu,
     QWidget,
 )
 
 DATA_DIR = Path.home() / ".local" / "share" / "sinergia-recetas"
 DATA_FILE = DATA_DIR / "recetas.json"
+EXPORT_SCHEMA_VERSION = 1
 
 LOGO_CANDIDATES = [
     "/usr/share/sinergia-recetas/logo.svg",
@@ -139,8 +143,22 @@ def load_recipes() -> list[dict]:
 
 def save_recipes(recipes: list[dict]) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    with open(DATA_FILE, "w", encoding="utf-8") as f:
+    tmp_file = DATA_FILE.with_suffix(".json.tmp")
+    with open(tmp_file, "w", encoding="utf-8") as f:
         json.dump(recipes, f, ensure_ascii=False, indent=2)
+    tmp_file.replace(DATA_FILE)
+
+
+def normalize_recipe(rec: dict) -> dict:
+    return {
+        "titulo": str(rec.get("titulo", "")).strip(),
+        "categoria": str(rec.get("categoria", "Platos principales")).strip() or "Platos principales",
+        "porciones": str(rec.get("porciones", "Sin especificar")).strip() or "Sin especificar",
+        "temperatura": str(rec.get("temperatura", "Sin especificar")).strip() or "Sin especificar",
+        "tiempo": str(rec.get("tiempo", "Sin especificar")).strip() or "Sin especificar",
+        "ingredientes": [str(x).strip() for x in rec.get("ingredientes", []) if str(x).strip()],
+        "preparacion": [str(x).strip() for x in rec.get("preparacion", []) if str(x).strip()],
+    }
 
 
 class RecipeDialog(QDialog):
@@ -306,6 +324,23 @@ class SinergiaRecetas(QMainWindow):
         self.cat_filter.currentTextChanged.connect(self.refresh_list)
         header.addWidget(self.cat_filter)
 
+        btn_import = QPushButton("Importar JSON")
+        btn_import.setFixedHeight(34)
+        btn_import.setStyleSheet("background-color: #2a2a2a; color: white; border-radius: 6px; padding: 0 12px;")
+        btn_import.clicked.connect(self.import_recipes_json)
+        header.addWidget(btn_import)
+
+        self.btn_export = QPushButton("Exportar JSON")
+        self.btn_export.setFixedHeight(34)
+        self.btn_export.setStyleSheet("background-color: #2a2a2a; color: white; border-radius: 6px; padding: 0 12px;")
+        export_menu = QMenu(self)
+        act_one = export_menu.addAction("Receta actual (.json)")
+        act_all = export_menu.addAction("Todas las recetas (.json)")
+        act_one.triggered.connect(self.export_current_recipe_json)
+        act_all.triggered.connect(self.export_all_recipes_json)
+        self.btn_export.setMenu(export_menu)
+        header.addWidget(self.btn_export)
+
         btn_new = QPushButton("+ Nueva receta")
         btn_new.setFixedHeight(34)
         btn_new.setStyleSheet("background-color: #00acc1; color: white; font-weight: bold; border-radius: 6px; padding: 0 14px;")
@@ -357,6 +392,11 @@ class SinergiaRecetas(QMainWindow):
         self.btn_copy.setStyleSheet("background-color: #2a2a2a; color: white; border-radius: 5px; padding: 6px 12px; border: none;")
         self.btn_copy.clicked.connect(self.copy_recipe)
         top_bar.addWidget(self.btn_copy)
+
+        self.btn_copy_tg = QPushButton("Copiar TG")
+        self.btn_copy_tg.setStyleSheet("background-color: #264d59; color: white; border-radius: 5px; padding: 6px 12px; border: none;")
+        self.btn_copy_tg.clicked.connect(self.copy_telegram_recipe)
+        top_bar.addWidget(self.btn_copy_tg)
 
         self.btn_edit = QPushButton("Editar")
         self.btn_edit.setStyleSheet("background-color: #00acc1; color: white; font-weight: bold; border-radius: 5px; padding: 6px 12px; border: none;")
@@ -428,6 +468,7 @@ class SinergiaRecetas(QMainWindow):
 
     def _set_action_buttons(self, enabled: bool):
         self.btn_copy.setEnabled(enabled)
+        self.btn_copy_tg.setEnabled(enabled)
         self.btn_edit.setEnabled(enabled)
         self.btn_del.setEnabled(enabled)
 
@@ -503,6 +544,106 @@ class SinergiaRecetas(QMainWindow):
         ]
         QApplication.clipboard().setText("\n".join(lines))
         QMessageBox.information(self, "Copiado", "La receta se copió al portapapeles.")
+
+
+
+    def copy_telegram_recipe(self):
+        if self.current_recipe_idx is None:
+            return
+        rec = self.recipes[self.current_recipe_idx]
+        lines = [
+            f"*{rec.get('titulo', '')}*",
+            f"_{rec.get('categoria', '')}_ · {rec.get('porciones', '')} · {rec.get('tiempo', '')} · {rec.get('temperatura', '')}",
+            "",
+            "*Ingredientes:*",
+            *[f"• {i}" for i in rec.get("ingredientes", [])],
+            "",
+            "*Preparación:*",
+            *[f"{idx + 1}. {p}" for idx, p in enumerate(rec.get("preparacion", []))],
+        ]
+        QApplication.clipboard().setText("\n".join(lines))
+        QMessageBox.information(self, "Telegram", "Texto formateado para Telegram copiado al portapapeles.")
+
+    def _write_export_json(self, recipes_to_export: list[dict], suggested_name: str):
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Exportar recetas para Telegram",
+            str(Path.home() / suggested_name),
+            "Archivos JSON (*.json)",
+        )
+        if not path:
+            return
+        if not path.lower().endswith(".json"):
+            path += ".json"
+        payload = {
+            "app": "sinergia-recetas",
+            "version": EXPORT_SCHEMA_VERSION,
+            "exportado_en": datetime.now().isoformat(timespec="seconds"),
+            "recetas": [normalize_recipe(r) for r in recipes_to_export],
+        }
+        tmp = Path(path).with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(path)
+        QMessageBox.information(self, "Exportado", f"Archivo listo para enviar por Telegram:\n{path}")
+
+    def export_current_recipe_json(self):
+        if self.current_recipe_idx is None:
+            return
+        rec = self.recipes[self.current_recipe_idx]
+        slug = "".join(c.lower() if c.isalnum() else "-" for c in rec.get("titulo", "receta")).strip("-") or "receta"
+        self._write_export_json([rec], f"receta-{slug}.json")
+
+    def export_all_recipes_json(self):
+        if not self.recipes:
+            QMessageBox.information(self, "Sin recetas", "No hay recetas para exportar.")
+            return
+        self._write_export_json(self.recipes, "sinergia-recetas-pack.json")
+
+    def import_recipes_json(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Importar recetas desde JSON",
+            str(Path.home()),
+            "Archivos JSON (*.json)",
+        )
+        if not path:
+            return
+        try:
+            raw = json.loads(Path(path).read_text(encoding="utf-8"))
+            items = raw.get("recetas") if isinstance(raw, dict) else raw
+            if not isinstance(items, list):
+                raise ValueError("El JSON no contiene una lista de recetas.")
+        except Exception as exc:
+            QMessageBox.warning(self, "Error al importar", f"No se pudo leer el archivo:\n{exc}")
+            return
+
+        existing_keys = {
+            (r.get("titulo", "").strip().lower(), r.get("categoria", "").strip().lower())
+            for r in self.recipes
+        }
+        added = 0
+        skipped = 0
+        for item in items:
+            if not isinstance(item, dict) or not str(item.get("titulo", "")).strip():
+                continue
+            norm = normalize_recipe(item)
+            key = (norm["titulo"].lower(), norm["categoria"].lower())
+            if key in existing_keys:
+                skipped += 1
+                continue
+            self.recipes.append(norm)
+            existing_keys.add(key)
+            added += 1
+
+        if added:
+            save_recipes(self.recipes)
+            self.refresh_list()
+
+        QMessageBox.information(
+            self,
+            "Importación finalizada",
+            f"Agregadas: {added}\nOmitidas por duplicado: {skipped}",
+        )
 
 
 if __name__ == "__main__":

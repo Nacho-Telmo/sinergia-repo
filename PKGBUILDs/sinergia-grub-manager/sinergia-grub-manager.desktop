@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Sinergia GRUB Manager
+GenericName=Gestor de GRUB
+Comment=Configurá el sistema/kernel por defecto y el tiempo de espera de GRUB
+Exec=sinergia-grub-manager
+Icon=sinergia-grub-manager
+Terminal=false
+Type=Application
+Categories=System;Settings;
+Keywords=grub;boot;kernel;arranque;timeout;sinergia;
+StartupWMClass=sinergia-grub-manager

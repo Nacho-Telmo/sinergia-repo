@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+TIMEOUT="${1:-5}"
+STYLE="${2:-menu}"
+MODE="${3:-entry}"
+ENTRY="${4:-0}"
+KEEP_THEME="${5:-1}"
+
+[[ "$TIMEOUT" =~ ^[0-9]+$ ]] && (( TIMEOUT >= 0 && TIMEOUT <= 120 )) || exit 1
+[[ "$STYLE" =~ ^(menu|countdown|hidden)$ ]] || exit 1
+[[ "$MODE" =~ ^(entry|saved|once)$ ]] || exit 1
+
+GRUB_DEFAULT="/etc/default/grub"
+BACKUP_DIR="/var/backups/sinergia-grub-manager"
+mkdir -p "$BACKUP_DIR"
+cp -a "$GRUB_DEFAULT" "$BACKUP_DIR/grub.$(date +%Y%m%d-%H%M%M).bak"
+
+python3 - "$GRUB_DEFAULT" "$TIMEOUT" "$STYLE" "$MODE" "$ENTRY" "$KEEP_THEME" <<'PY'
+import re, sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+timeout, style, mode, entry, keep_theme = sys.argv[2:7]
+lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+
+updates = {
+    "GRUB_TIMEOUT": timeout,
+    "GRUB_TIMEOUT_STYLE": style,
+}
+if mode == "saved":
+    updates["GRUB_DEFAULT"] = "saved"
+    updates["GRUB_SAVEDEFAULT"] = "true"
+elif mode == "entry":
+    escaped = entry.replace('"', '\\"')
+    updates["GRUB_DEFAULT"] = f'"{escaped}"'
+    updates["GRUB_SAVEDEFAULT"] = "false"
+else:
+    updates["GRUB_SAVEDEFAULT"] = "false"
+
+if keep_theme == "1":
+    updates.setdefault("GRUB_GFXMODE", "auto")
+    updates.setdefault("GRUB_GFXPAYLOAD_LINUX", "keep")
+
+seen = set()
+out = []
+key_re = re.compile(r"^\s*#?\s*([A-Z0-9_]+)\s*=")
+for line in lines:
+    m = key_re.match(line)
+    if m and m.group(1) in updates and m.group(1) not in seen:
+        k = m.group(1)
+        out.append(f"{k}={updates[k]}")
+        seen.add(k)
+    else:
+        out.append(line)
+
+for k, v in updates.items():
+    if k not in seen:
+        out.append(f"{k}={v}")
+
+tmp = path.with_suffix(".tmp")
+tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
+tmp.replace(path)
+PY
+
+grub-mkconfig -o /boot/grub/grub.cfg

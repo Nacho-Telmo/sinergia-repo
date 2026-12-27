@@ -1,0 +1,37 @@
+# Maintainer: Nacho <nachotelmo@sinergia.local>
+pkgname=sinergia-grub-manager
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Gestor gráfico en PyQt6 para configurar GRUB en Sinergia Linux"
+arch=('any')
+url="https://github.com/Nacho-Telmo/sinergia-repo"
+license=('GPL3')
+depends=('python' 'python-pyqt6' 'grub' 'polkit')
+source=(
+    'main.py'
+    'grub-apply-helper'
+    'sinergia-grub-manager'
+    'sinergia-grub-manager.desktop'
+    'logo.svg'
+)
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+    install -Dm755 "$srcdir/grub-apply-helper" \
+        "$pkgdir/usr/lib/sinergia-grub-manager/grub-apply-helper"
+
+    install -Dm644 "$srcdir/main.py" \
+        "$pkgdir/usr/share/sinergia-grub-manager/main.py"
+
+    install -Dm755 "$srcdir/sinergia-grub-manager" \
+        "$pkgdir/usr/bin/sinergia-grub-manager"
+
+    install -Dm644 "$srcdir/logo.svg" \
+        "$pkgdir/usr/share/sinergia-grub-manager/logo.svg"
+
+    install -Dm644 "$srcdir/logo.svg" \
+        "$pkgdir/usr/share/icons/hicolor/scalable/apps/sinergia-grub-manager.svg"
+
+    install -Dm644 "$srcdir/sinergia-grub-manager.desktop" \
+        "$pkgdir/usr/share/applications/sinergia-grub-manager.desktop"
+}

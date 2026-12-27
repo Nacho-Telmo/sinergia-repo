@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+exec python3 /usr/share/sinergia-grub-manager/main.py "$@"

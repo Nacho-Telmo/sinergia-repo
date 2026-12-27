@@ -18,6 +18,23 @@ LOGO_CANDIDATES = [
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.svg"),
 ]
 
+SINERGIA_REPO_STORE_PKGS = {
+    "sinergia-appimage-manager",
+    "sinergia-firewall-gui",
+    "sinergia-free-ram",
+    "sinergia-icon-theme",
+    "sinergia-local-share",
+    "sinergia-longplay",
+    "sinergia-metadata-cleaner",
+    "sinergia-presion",
+    "sinergia-radio-m3u",
+    "sinergia-recetas",
+    "sinergia-video-compressor",
+    "sinergia-ytdlp-gui",
+    "sinergia-zram-manager",
+    "stacer-bin",
+}
+
 
 def get_aur_helper() -> str | None:
     for helper in ("yay", "paru"):
@@ -276,7 +293,22 @@ class SinergiaStore(QMainWindow):
             ("🧊 Blender", "Modelado 3D y animación", "blender", "sudo pacman -S --noconfirm blender", "sudo pacman -Rns --noconfirm blender", "Multimedia", "Arch Extra"),
             ("🖼️ Koko", "Visor de imágenes y galería para KDE Plasma", "koko", "sudo pacman -S --noconfirm koko", "sudo pacman -Rns --noconfirm koko", "Multimedia", "Arch Extra"),
             ("🖼️ Gwenview", "Visor rápido de imágenes para KDE Plasma", "gwenview", "sudo pacman -S --noconfirm gwenview", "sudo pacman -Rns --noconfirm gwenview", "Multimedia", "Arch Extra"),
+
+            # Aplicaciones de Sinergia Repo (no preinstaladas)
+            ("📦 Sinergia AppImage Manager", "Gestor e integrador gráfico de aplicaciones AppImage", "sinergia-appimage-manager", "sudo pacman -S --noconfirm sinergia-appimage-manager", "sudo pacman -Rns --noconfirm sinergia-appimage-manager", "Sistema", "Sinergia Repo"),
+            ("🛡️ Sinergia Firewall GUI", "Interfaz gráfica para administrar el cortafuegos del sistema", "sinergia-firewall-gui", "sudo pacman -S --noconfirm sinergia-firewall-gui", "sudo pacman -Rns --noconfirm sinergia-firewall-gui", "Sistema", "Sinergia Repo"),
+            ("🧠 Sinergia Free RAM", "Utilidad para liberar y monitorear memoria RAM", "sinergia-free-ram", "sudo pacman -S --noconfirm sinergia-free-ram", "sudo pacman -Rns --noconfirm sinergia-free-ram", "Sistema", "Sinergia Repo"),
+            ("🎨 Sinergia Icon Theme", "Tema de íconos personalizado para Sinergia Linux", "sinergia-icon-theme", "sudo pacman -S --noconfirm sinergia-icon-theme", "sudo pacman -Rns --noconfirm sinergia-icon-theme", "Sistema", "Sinergia Repo"),
+            ("📤 Sinergia Local Share", "Compartición rápida de archivos en red local", "sinergia-local-share", "sudo pacman -S --noconfirm sinergia-local-share", "sudo pacman -Rns --noconfirm sinergia-local-share", "Internet", "Sinergia Repo"),
+            ("🎬 Sinergia LongPlay", "Reproductor y gestor multimedia de sesiones largas", "sinergia-longplay", "sudo pacman -S --noconfirm sinergia-longplay", "sudo pacman -Rns --noconfirm sinergia-longplay", "Multimedia", "Sinergia Repo"),
+            ("🧼 Sinergia Metadata Cleaner", "Limpiador gráfico de metadatos en archivos", "sinergia-metadata-cleaner", "sudo pacman -S --noconfirm sinergia-metadata-cleaner", "sudo pacman -Rns --noconfirm sinergia-metadata-cleaner", "Sistema", "Sinergia Repo"),
+            ("❤️ Sinergia Presión", "Registro y seguimiento de presión arterial en PyQt6", "sinergia-presion", "sudo pacman -S --noconfirm sinergia-presion", "sudo pacman -Rns --noconfirm sinergia-presion", "Oficina", "Sinergia Repo"),
+            ("📻 Sinergia Radio M3U", "Reproductor de radios en línea con listas M3U", "sinergia-radio-m3u", "sudo pacman -S --noconfirm sinergia-radio-m3u", "sudo pacman -Rns --noconfirm sinergia-radio-m3u", "Multimedia", "Sinergia Repo"),
+            ("🍲 Sinergia Recetas", "Gestor y organizador de recetas de cocina en PyQt6", "sinergia-recetas", "sudo pacman -S --noconfirm sinergia-recetas", "sudo pacman -Rns --noconfirm sinergia-recetas", "Oficina", "Sinergia Repo"),
+            ("🗜️ Sinergia Video Compressor", "Compresor gráfico de video para reducir tamaño de archivos", "sinergia-video-compressor", "sudo pacman -S --noconfirm sinergia-video-compressor", "sudo pacman -Rns --noconfirm sinergia-video-compressor", "Multimedia", "Sinergia Repo"),
             ("📥 Sinergia YT-DLP", "Interfaz gráfica en PyQt6 para yt-dlp", "sinergia-ytdlp-gui", "sudo pacman -S --noconfirm sinergia-ytdlp-gui", "sudo pacman -Rns --noconfirm sinergia-ytdlp-gui", "Multimedia", "Sinergia Repo"),
+            ("⚡ Sinergia ZRAM Manager", "Configurador gráfico de memoria comprimida ZRAM", "sinergia-zram-manager", "sudo pacman -S --noconfirm sinergia-zram-manager", "sudo pacman -Rns --noconfirm sinergia-zram-manager", "Sistema", "Sinergia Repo"),
+            ("⚡ Stacer", "Optimizador y monitor de sistema", "stacer-bin", "sudo pacman -S --noconfirm stacer-bin", "sudo pacman -Rns --noconfirm stacer-bin", "Sistema", "Sinergia Repo"),
 
             # Respaldo, discos y limpieza del sistema
             ("🧹 BleachBit", "Limpieza de archivos temporales y caché", "bleachbit", "sudo pacman -S --noconfirm bleachbit", "sudo pacman -Rns --noconfirm bleachbit", "Sistema", "Arch Extra"),
@@ -287,7 +319,6 @@ class SinergiaStore(QMainWindow):
             ("📈 btop", "Monitor de recursos del sistema en terminal", "btop", "sudo pacman -S --noconfirm btop", "sudo pacman -Rns --noconfirm btop", "Sistema", "Arch Extra"),
             ("📀 Ventoy", "Unidades USB booteables multiboot", "ventoy-bin", "__AUR_INSTALL__ ventoy-bin", "__AUR_REMOVE__ ventoy-bin", "Sistema", "Chaotic-AUR"),
             ("💿 balenaEtcher", "Grabador de imágenes ISO y SD", "balena-etcher", "__AUR_INSTALL__ balena-etcher", "__AUR_REMOVE__ balena-etcher", "Sistema", "Chaotic-AUR"),
-            ("⚡ Stacer", "Optimizador y monitor de sistema", "stacer-bin", "sudo pacman -S --noconfirm stacer-bin", "sudo pacman -Rns --noconfirm stacer-bin", "Sistema", "Sinergia Repo"),
 
             # Ayudantes de AUR
             ("🛠️ yay", "Ayudante de AUR en Go", "yay", "__AUR_INSTALL__ yay", "sudo pacman -Rns --noconfirm yay", "Sistema", "AUR"),
@@ -414,7 +445,7 @@ class SinergiaStore(QMainWindow):
         main_layout.addLayout(header_layout)
 
         self.tabs = QTabWidget()
-        categories = ["Todas", "Internet", "Multimedia", "Gamer", "Desarrollo", "Oficina", "Sistema"]
+        categories = ["Todas", "Sinergia Repo", "Internet", "Multimedia", "Gamer", "Desarrollo", "Oficina", "Sistema"]
         for cat in categories:
             tab = QWidget()
             self.tabs.addTab(tab, cat)
@@ -469,6 +500,7 @@ class SinergiaStore(QMainWindow):
     def reload_state_and_ui(self):
         self.refresh_installed_cache()
         self.update_card_states()
+        self.apply_filters()
 
     def create_app_card(self, name, desc, pkg_name, install_cmd, remove_cmd, category, origin):
         card = QFrame()
@@ -586,7 +618,19 @@ class SinergiaStore(QMainWindow):
         max_cols = max(2, avail_w // 285)
 
         for info in self.app_cards:
-            cat_ok = (cat_name == "Todas" or info['category'] == cat_name)
+            if cat_name == "Sinergia Repo":
+                pkg = info['pkg_name']
+                pkg_ok = (
+                    (pkg in SINERGIA_REPO_STORE_PKGS)
+                    if isinstance(pkg, str)
+                    else any(p in SINERGIA_REPO_STORE_PKGS for p in pkg)
+                )
+                cat_ok = (info['origin'] == "Sinergia Repo") and pkg_ok
+            elif cat_name == "Todas":
+                cat_ok = True
+            else:
+                cat_ok = (info['category'] == cat_name)
+
             search_ok = (not query or query in info['search_blob'])
             visible = cat_ok and search_ok
 

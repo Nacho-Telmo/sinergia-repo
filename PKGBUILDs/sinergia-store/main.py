@@ -22,6 +22,7 @@ SINERGIA_REPO_STORE_PKGS = {
     "sinergia-appimage-manager",
     "sinergia-firewall-gui",
     "sinergia-free-ram",
+    "sinergia-grub-manager",
     "sinergia-icon-theme",
     "sinergia-local-share",
     "sinergia-longplay",

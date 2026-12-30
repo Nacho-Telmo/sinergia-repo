@@ -517,6 +517,8 @@ class SinergiaWelcome(QMainWindow):
             ("codec", "Codec Fixer", "Reparar multimedia", self.on_codec_clicked, "normal"),
             ("peripherals", "Periféricos", "Impresoras y más", self.on_perifericos_clicked, "normal"),
             ("doctor", "Repo Doctor", "Diagnóstico de pacman", self.on_repo_doctor_clicked, "normal"),
+            ("grub", "GRUB Manager", "Configurar arranque GRUB", self.on_grub_manager_clicked, "normal"),
+            ("drivers", "Kernel Manager", "Instalar y quitar kernels", self.on_kernel_manager_clicked, "normal"),
         ]
 
         self.grid_buttons = []
@@ -651,6 +653,14 @@ class SinergiaWelcome(QMainWindow):
     @pyqtSlot()
     def on_repo_doctor_clicked(self):
         self.run_app("sinergia-repo-doctor")
+
+    @pyqtSlot()
+    def on_grub_manager_clicked(self):
+        self.run_app("sinergia-grub-manager")
+
+    @pyqtSlot()
+    def on_kernel_manager_clicked(self):
+        self.run_app("sinergia-kernel-manager")
 
     @pyqtSlot()
     def on_info_clicked(self):

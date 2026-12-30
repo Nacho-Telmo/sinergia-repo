@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ACTION="${1:-}"
+REGEN_GRUB="${2:-0}"
+WITH_HEADERS="${3:-0}"
+shift 3 || true
+
+if [[ $# -lt 1 ]]; then
+    echo "Debe indicar al menos un paquete de kernel." >&2
+    exit 1
+fi
+
+ALLOWED_PKGS=(
+    "linux"
+    "linux-lts"
+    "linux-zen"
+    "linux-hardened"
+)
+
+BACKUP_DIR="/var/backups/sinergia-kernel-manager"
+LOG_FILE="/var/log/sinergia-kernel-manager.log"
+
+log_msg() {
+    local msg="$1"
+    mkdir -p "$(dirname "$LOG_FILE")"
+    printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$msg" >> "$LOG_FILE"
+}
+
+is_allowed() {
+    local target="$1"
+    for p in "${ALLOWED_PKGS[@]}"; do
+        if [[ "$p" == "$target" ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+if [[ $EUID -ne 0 ]]; then
+    echo "Este helper debe ejecutarse como root (vía pkexec)." >&2
+    exit 1
+fi
+
+PKGS=()
+for pkg in "$@"; do
+    if ! is_allowed "$pkg"; then
+        echo "Paquete de kernel no permitido: $pkg" >&2
+        exit 1
+    fi
+    PKGS+=("$pkg")
+done
+
+mkdir -p "$BACKUP_DIR"
+
+{
+    uname -a
+    pacman -Q | grep -E '^(linux|nvidia|dkms)' || true
+} > "$BACKUP_DIR/kernels-$(date '+%Y%m%d-%H%M%S').txt" 2>/dev/null || true
+
+if [[ -f /etc/default/grub ]]; then
+    cp -a /etc/default/grub "$BACKUP_DIR/grub.default.$(date '+%Y%m%d-%H%M%S').bak"
+fi
+
+case "$ACTION" in
+    install)
+        TARGETS=()
+        for pkg in "${PKGS[@]}"; do
+            TARGETS+=("$pkg")
+            if [[ "$WITH_HEADERS" == "1" ]]; then
+                TARGETS+=("${pkg}-headers")
+            fi
+        done
+        log_msg "INSTALL BATCH: ${TARGETS[*]} (regen_grub=$REGEN_GRUB)"
+        pacman -S --noconfirm --needed "${TARGETS[@]}"
+        ;;
+    remove)
+        running_release="$(uname -r)"
+        REMOVE_TARGETS=()
+        for pkg in "${PKGS[@]}"; do
+            if [[ "$running_release" == *"$pkg"* ]]; then
+                echo "No se puede quitar el kernel actualmente en uso ($running_release)." >&2
+                log_msg "BLOCKED REMOVE: $pkg is currently running ($running_release)"
+                exit 1
+            fi
+            REMOVE_TARGETS+=("$pkg")
+            if [[ "$WITH_HEADERS" == "1" ]] && pacman -Q "${pkg}-headers" >/dev/null 2>&1; then
+                REMOVE_TARGETS+=("${pkg}-headers")
+            fi
+        done
+        log_msg "REMOVE BATCH: ${REMOVE_TARGETS[*]} (regen_grub=$REGEN_GRUB)"
+        pacman -Rns --noconfirm "${REMOVE_TARGETS[@]}"
+        ;;
+    *)
+        echo "Acción no válida: $ACTION (usar install o remove)" >&2
+        exit 1
+        ;;
+esac
+
+if [[ "$REGEN_GRUB" == "1" ]] && command -v grub-mkconfig >/dev/null 2>&1; then
+    if [[ -d /boot/grub ]]; then
+        log_msg "REGEN GRUB: /boot/grub/grub.cfg"
+        grub-mkconfig -o /boot/grub/grub.cfg
+    fi
+fi
+
+log_msg "OK: $ACTION ${PKGS[*]}"

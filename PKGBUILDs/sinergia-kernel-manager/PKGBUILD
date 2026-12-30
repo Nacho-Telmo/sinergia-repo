@@ -1,0 +1,47 @@
+# Maintainer: Nacho-Telmo
+pkgname=sinergia-kernel-manager
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Gestor gráfico simple en PyQt6 para instalar y quitar kernels en Sinergia / Arch Linux"
+arch=('any')
+url="https://github.com/Nacho-Telmo/sinergia-repo"
+license=('GPL3')
+depends=(
+    'python'
+    'python-pyqt6'
+    'polkit'
+)
+optdepends=(
+    'grub: regenerar menú de arranque al cambiar kernels'
+    'linux-headers: compilar módulos DKMS junto al kernel'
+)
+source=(
+    'main.py'
+    'kernel-apply-helper'
+    'sinergia-kernel-manager'
+    'sinergia-kernel-manager.desktop'
+    'logo.svg'
+)
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+    # Aplicación principal y logo
+    install -Dm644 "$srcdir/main.py" \
+        "$pkgdir/usr/share/sinergia-kernel-manager/main.py"
+    install -Dm644 "$srcdir/logo.svg" \
+        "$pkgdir/usr/share/sinergia-kernel-manager/logo.svg"
+
+    # Helper privilegiado invocado por pkexec
+    install -Dm755 "$srcdir/kernel-apply-helper" \
+        "$pkgdir/usr/lib/sinergia-kernel-manager/kernel-apply-helper"
+
+    # Lanzador CLI/GUI
+    install -Dm755 "$srcdir/sinergia-kernel-manager" \
+        "$pkgdir/usr/bin/sinergia-kernel-manager"
+
+    # Entrada de escritorio e ícono del sistema
+    install -Dm644 "$srcdir/sinergia-kernel-manager.desktop" \
+        "$pkgdir/usr/share/applications/sinergia-kernel-manager.desktop"
+    install -Dm644 "$srcdir/logo.svg" \
+        "$pkgdir/usr/share/icons/hicolor/scalable/apps/sinergia-kernel-manager.svg"
+}

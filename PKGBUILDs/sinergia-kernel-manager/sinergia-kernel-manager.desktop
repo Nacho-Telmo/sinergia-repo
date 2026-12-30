@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Sinergia Kernel Manager
+GenericName=Gestor de kernels
+Comment=Instalá y quitá kernels de Linux a un clic con respaldo y regeneración opcional de GRUB
+Exec=sinergia-kernel-manager
+Icon=sinergia-kernel-manager
+Terminal=false
+Type=Application
+Categories=System;Settings;
+Keywords=kernel;linux;lts;zen;hardened;grub;sinergia;
+StartupWMClass=sinergia-kernel-manager

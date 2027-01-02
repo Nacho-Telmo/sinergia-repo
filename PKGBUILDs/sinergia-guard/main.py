@@ -492,6 +492,15 @@ class Guard(tk.Tk):
         super().__init__()
         self.title("Sinergia Guard")
         self.geometry("1080x720")
+        try:
+            _icon_path = Path(__file__).resolve().parent / "logo.png"
+            if not _icon_path.exists():
+                _icon_path = Path("/usr/share/sinergia-guard/logo.png")
+            if _icon_path.exists():
+                self._icon_img = tk.PhotoImage(file=str(_icon_path))
+                self.iconphoto(True, self._icon_img)
+        except Exception:
+            pass
         self.minsize(900, 650)
         self.configure(bg=BG)
         private_dir(DATA)

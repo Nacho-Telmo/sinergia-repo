@@ -10,3 +10,4 @@ Terminal=false
 Categories=System;Security;Utility;
 Keywords=antivirus;clamav;malware;seguridad;virustotal;cuarentena;
 StartupNotify=true
+StartupWMClass=sinergia-guard

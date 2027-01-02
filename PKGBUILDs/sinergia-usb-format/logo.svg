@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#26c6da" />
+      <stop offset="100%" stop-color="#0097a7" />
+    </linearGradient>
+    <radialGradient id="bgGrad" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#1e242c" />
+      <stop offset="100%" stop-color="#101318" />
+    </radialGradient>
+    <linearGradient id="usbGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4dd0e1" />
+      <stop offset="100%" stop-color="#00acc1" />
+    </linearGradient>
+  </defs>
+
+  
+  <circle cx="128" cy="128" r="118" fill="url(#bgGrad)" stroke="url(#ringGrad)" stroke-width="10" />
+  <circle cx="128" cy="128" r="102" fill="none" stroke="#26c6da" stroke-opacity="0.18" stroke-width="2" />
+
+  
+  <rect x="102" y="54" width="52" height="38" rx="4" fill="#181c22" stroke="url(#usbGrad)" stroke-width="7" />
+  <rect x="114" y="66" width="8" height="14" rx="2" fill="url(#usbGrad)" />
+  <rect x="134" y="66" width="8" height="14" rx="2" fill="url(#usbGrad)" />
+
+  
+  <rect x="86" y="92" width="84" height="94" rx="16" fill="#151920" stroke="url(#usbGrad)" stroke-width="8" />
+
+  
+  <path d="M128 118 A22 22 0 1 1 108 148" fill="none" stroke="url(#usbGrad)" stroke-width="7" stroke-linecap="round" />
+  <polyline points="103,136 108,149 121,146" fill="none" stroke="url(#usbGrad)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="128" cy="140" r="5" fill="#4dd0e1" />
+
+  
+  <rect x="114" y="196" width="28" height="8" rx="4" fill="#26c6da" fill-opacity="0.6" />
+</svg>

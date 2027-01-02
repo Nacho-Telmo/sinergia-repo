@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Sinergia USB Format
+GenericName=Formateador USB
+Comment=Formateá pendrives y tarjetas SD (FAT32, exFAT, NTFS, ext4) de forma segura
+Exec=sinergia-usb-format
+Icon=sinergia-usb-format
+Terminal=false
+Type=Application
+Categories=System;Settings;
+Keywords=usb;format;fat32;exfat;ntfs;ext4;sinergia;
+StartupWMClass=sinergia-usb-format

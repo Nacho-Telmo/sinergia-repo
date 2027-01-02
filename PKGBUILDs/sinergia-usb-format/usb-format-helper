@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DEV_NAME="${1:-}"
+FS_TYPE="${2:-}"
+LABEL="${3:-SINERGIA_USB}"
+
+if [[ $EUID -ne 0 ]]; then
+    echo "Este helper debe ejecutarse como root (vía pkexec)." >&2
+    exit 1
+fi
+
+if [[ ! "$DEV_NAME" =~ ^sd[a-z]$ ]]; then
+    echo "Dispositivo inválido (solo disco removible sdX): $DEV_NAME" >&2
+    exit 1
+fi
+
+DEV_PATH="/dev/${DEV_NAME}"
+if [[ ! -b "$DEV_PATH" ]]; then
+    echo "No existe el dispositivo de bloque: $DEV_PATH" >&2
+    exit 1
+fi
+
+# Verificar que sea removible o USB en sysfs
+RM_VAL="$(cat "/sys/block/${DEV_NAME}/removable" 2>/dev/null || echo 0)"
+DEV_PATH_REAL="$(udevadm info --query=path --name="$DEV_PATH" 2>/dev/null || true)"
+if [[ "$RM_VAL" != "1" && "$DEV_PATH_REAL" != *"/usb"* ]]; then
+    echo "Bloqueado por seguridad: $DEV_PATH no parece un dispositivo USB/removible." >&2
+    exit 1
+fi
+
+# Bloquear si alguna partición está montada en rutas críticas del sistema
+if lsblk -rn -o MOUNTPOINT "$DEV_PATH" | grep -Eq '^(/|/boot|/boot/efi|/home)$'; then
+    echo "Bloqueado por seguridad: $DEV_PATH contiene montajes críticos del sistema." >&2
+    exit 1
+fi
+
+case "$FS_TYPE" in
+    vfat|exfat|ntfs|ext4) ;;
+    *)
+        echo "Sistema de archivos no permitido: $FS_TYPE" >&2
+        exit 1
+        ;;
+esac
+
+# Desmontar particiones existentes
+while read -r mp; do
+    [[ -n "$mp" ]] && umount -l "$mp" || true
+done < <(lsblk -rn -o MOUNTPOINT "$DEV_PATH" | grep -v '^$' || true)
+
+# Limpiar tabla previa y crear una partición primaria ocupando todo el disco
+wipefs -a "$DEV_PATH" >/dev/null 2>&1 || true
+parted -s "$DEV_PATH" mklabel gpt
+parted -s "$DEV_PATH" mkpart primary 0% 100%
+udevadm settle
+
+PART_PATH="${DEV_PATH}1"
+[[ -b "$PART_PATH" ]] || PART_PATH="${DEV_PATH}p1"
+
+# Sanitizar etiqueta según FS
+CLEAN_LABEL="$(printf '%s' "$LABEL" | tr -cd 'A-Za-z0-9_-' | cut -c1-16)"
+[[ -n "$CLEAN_LABEL" ]] || CLEAN_LABEL="SINERGIA_USB"
+
+case "$FS_TYPE" in
+    vfat)
+        mkfs.fat -F 32 -n "${CLEAN_LABEL:0:11}" "$PART_PATH"
+        ;;
+    exfat)
+        if mkfs.exfat -V 2>&1 | grep -qi 'exfatprogs'; then
+            mkfs.exfat -L "$CLEAN_LABEL" "$PART_PATH"
+        else
+            mkfs.exfat -n "$CLEAN_LABEL" "$PART_PATH"
+        fi
+        ;;
+    ntfs)
+        mkfs.ntfs -f -L "$CLEAN_LABEL" "$PART_PATH"
+        ;;
+    ext4)
+        mkfs.ext4 -F -L "$CLEAN_LABEL" "$PART_PATH"
+        ;;
+esac
+
+udevadm settle
+echo "Listo: $PART_PATH formateado como $FS_TYPE (etiqueta: $CLEAN_LABEL)."

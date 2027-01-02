@@ -1,2 +1,2 @@
 #!/bin/sh
-exec /usr/bin/python3 /usr/share/sinergia-guard/guard.py "$@"
+exec /usr/bin/python3 /usr/share/sinergia-guard/main.py "$@"

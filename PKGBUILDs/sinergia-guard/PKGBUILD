@@ -1,7 +1,7 @@
 # Maintainer: Lucio
 pkgname=sinergia-guard
 pkgver=1.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Interfaz gráfica para ClamAV y consultas opcionales a VirusTotal"
 arch=('any')
 url="https://github.com/Nacho-Telmo/Sinergia"

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Sinergia Guard
+GenericName=Antivirus GUI
+Comment=Interfaz gráfica para ClamAV y consultas opcionales a VirusTotal
+Exec=sinergia-guard
+Icon=sinergia-guard
+Terminal=false
+Categories=System;Security;Utility;
+Keywords=antivirus;clamav;malware;seguridad;virustotal;cuarentena;
+StartupNotify=true

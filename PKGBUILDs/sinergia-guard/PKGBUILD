@@ -1,0 +1,38 @@
+# Maintainer: Lucio
+pkgname=sinergia-guard
+pkgver=1.1.0
+pkgrel=1
+pkgdesc="Interfaz gráfica para ClamAV y consultas opcionales a VirusTotal"
+arch=('any')
+url="https://github.com/Nacho-Telmo/Sinergia"
+license=('GPL3')
+depends=(
+    'python'
+    'tk'
+    'clamav'
+    'polkit'
+    'xdg-user-dirs'
+    'ca-certificates'
+    'ttf-dejavu'
+)
+optdepends=('ufw: consultar el cortafuegos UFW')
+source=(
+    'main.py'
+    'sinergia-guard'
+    'sinergia-guard.desktop'
+    'logo.svg'
+)
+sha256sums=(
+    'SKIP'
+    'SKIP'
+    'SKIP'
+    'SKIP'
+)
+
+package() {
+    install -Dm755 "$srcdir/sinergia-guard" "$pkgdir/usr/bin/sinergia-guard"
+    install -Dm644 "$srcdir/main.py" "$pkgdir/usr/share/sinergia-guard/main.py"
+    install -Dm644 "$srcdir/sinergia-guard.desktop" "$pkgdir/usr/share/applications/sinergia-guard.desktop"
+    install -Dm644 "$srcdir/logo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/sinergia-guard.svg"
+    install -Dm644 "$srcdir/logo.svg" "$pkgdir/usr/share/sinergia-guard/logo.svg"
+}

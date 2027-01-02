@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1b3b48" />
+      <stop offset="100%" stop-color="#142b35" />
+    </linearGradient>
+
+    
+    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#6be2c5" />
+      <stop offset="55%" stop-color="#42c9ad" />
+      <stop offset="100%" stop-color="#137d70" />
+    </linearGradient>
+
+    
+    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6be2c5" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#137d70" stop-opacity="0.5" />
+    </linearGradient>
+  </defs>
+
+  
+  <circle cx="128" cy="128" r="118" fill="url(#bgGrad)" />
+
+  
+  <circle cx="128" cy="128" r="112" fill="none" stroke="url(#ringGrad)" stroke-width="6" />
+
+  
+  <path d="M128 46
+           L192 73
+           L182 142
+           C178 172 154 195 128 210
+           C102 195 78 172 74 142
+           L64 73 Z" fill="url(#shieldGrad)" />
+
+  
+  <path d="M128 46
+           L192 73
+           L182 142
+           C178 172 154 195 128 210 Z" fill="#0b6559" opacity="0.18" />
+
+  
+  <path d="M96 128 L119 151 L162 103" fill="none" stroke="#142b35" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

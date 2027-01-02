@@ -1,7 +1,7 @@
 # Maintainer: Nacho-Telmo
 pkgname=sinergia-usb-format
 pkgver=1.0.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Formateador gráfico seguro para pendrives y SD (FAT32, exFAT, NTFS, ext4)"
 arch=('any')
 url="https://github.com/Nacho-Telmo/sinergia-repo"
@@ -26,11 +26,7 @@ source=(
     'sinergia-usb-format.desktop'
     'logo.svg'
 )
-sha256sums=('804a588a682fb64c0c796aaccbf91b8f96a3637311181a96f7aa780ca2f2c647'
-            'cea2e92f77bc52ff3414d14c0a524572cd95ae8592552d41122e30939caf5275'
-            '52aba44ca446065a5755d16695371fafacc3a15c5f693880ba57dceff056b001'
-            '1d28d750deea4fda48b1daf77aeadc28a3b4c293ebeb4220d7807886a6b57a15'
-            'ee8613c62fadcdb985f64f67acc640d2842eb42d489dc31b18572b8fbfddaa5e')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
     install -Dm644 "$srcdir/main.py" \

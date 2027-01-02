@@ -833,10 +833,3 @@ if __name__ == "__main__":
     window = SinergiaStore()
     window.show()
     sys.exit(app.exec())
-```[cite: 3]
-
-### Validación rápida antes de compilar
-```bash
-python3 -m py_compile main.py
-grep -n "sinergia-kernel-manager\|sinergia-usb-format" main.py
-```[cite: 3]

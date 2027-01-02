@@ -171,7 +171,15 @@ class UsbFormatter(QWidget):
             return
         txt = bytes(self.process.readAllStandardOutput()).decode("utf-8", errors="replace")
         if txt.strip():
-            self.log.appendPlainText(txt.rstrip())
+            lines = []
+            for raw_line in txt.splitlines():
+                # Conserva solo el último segmento tras \r y limpia caracteres de control
+                last_segment = raw_line.split("\r")[-1]
+                cleaned = "".join(ch for ch in last_segment if ch >= " " or ch == "\t").strip()
+                if cleaned:
+                    lines.append(cleaned)
+            if lines:
+                self.log.appendPlainText("\n".join(lines))
 
     def _on_done(self, code: int, _status: QProcess.ExitStatus) -> None:
         self._on_out()
@@ -188,6 +196,29 @@ class UsbFormatter(QWidget):
         if not dev_name or not shutil.which("udisksctl"):
             QMessageBox.warning(self, "Aviso", "No se pudo expulsar (falta udisksctl o unidad).")
             return
+
+        parts = subprocess.run(
+            ["lsblk", "-rn", "-o", "PATH,MOUNTPOINT", f"/dev/{dev_name}"],
+            capture_output=True,
+            text=True,
+        )
+        if parts.returncode == 0:
+            for line in parts.stdout.splitlines():
+                cols = line.strip().split(None, 1)
+                if len(cols) == 2 and cols[1]:
+                    unm = subprocess.run(
+                        ["udisksctl", "unmount", "-b", cols[0]],
+                        capture_output=True,
+                        text=True,
+                    )
+                    if unm.returncode != 0:
+                        QMessageBox.warning(
+                            self,
+                            "Error",
+                            unm.stderr.strip() or f"No se pudo desmontar {cols[0]}.",
+                        )
+                        return
+
         res = subprocess.run(
             ["udisksctl", "power-off", "-b", f"/dev/{dev_name}"],
             capture_output=True,

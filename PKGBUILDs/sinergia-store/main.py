@@ -24,12 +24,14 @@ SINERGIA_REPO_STORE_PKGS = {
     "sinergia-free-ram",
     "sinergia-grub-manager",
     "sinergia-icon-theme",
+    "sinergia-kernel-manager",
     "sinergia-local-share",
     "sinergia-longplay",
     "sinergia-metadata-cleaner",
     "sinergia-presion",
     "sinergia-radio-m3u",
     "sinergia-recetas",
+    "sinergia-usb-format",
     "sinergia-video-compressor",
     "sinergia-ytdlp-gui",
     "sinergia-zram-manager",
@@ -301,12 +303,14 @@ class SinergiaStore(QMainWindow):
             ("🧠 Sinergia Free RAM", "Utilidad para liberar y monitorear memoria RAM", "sinergia-free-ram", "sudo pacman -S --noconfirm sinergia-free-ram", "sudo pacman -Rns --noconfirm sinergia-free-ram", "Sistema", "Sinergia Repo"),
             ("⚙ Sinergia GRUB Manager", "Gestor gráfico en PyQt6 para configurar GRUB", "sinergia-grub-manager", "sudo pacman -S --noconfirm sinergia-grub-manager", "sudo pacman -Rns --noconfirm sinergia-grub-manager", "Sistema", "Sinergia Repo"),
             ("🎨 Sinergia Icon Theme", "Tema de íconos personalizado para Sinergia Linux", "sinergia-icon-theme", "sudo pacman -S --noconfirm sinergia-icon-theme", "sudo pacman -Rns --noconfirm sinergia-icon-theme", "Sistema", "Sinergia Repo"),
+            ("🧠 Sinergia Kernel Manager", "Gestor gráfico para instalar y administrar kernels en Arch/Sinergia", "sinergia-kernel-manager", "sudo pacman -S --noconfirm sinergia-kernel-manager", "sudo pacman -Rns --noconfirm sinergia-kernel-manager", "Sistema", "Sinergia Repo"),
             ("📤 Sinergia Local Share", "Compartición rápida de archivos en red local", "sinergia-local-share", "sudo pacman -S --noconfirm sinergia-local-share", "sudo pacman -Rns --noconfirm sinergia-local-share", "Internet", "Sinergia Repo"),
             ("🎬 Sinergia LongPlay", "Reproductor y gestor multimedia de sesiones largas", "sinergia-longplay", "sudo pacman -S --noconfirm sinergia-longplay", "sudo pacman -Rns --noconfirm sinergia-longplay", "Multimedia", "Sinergia Repo"),
             ("🧼 Sinergia Metadata Cleaner", "Limpiador gráfico de metadatos en archivos", "sinergia-metadata-cleaner", "sudo pacman -S --noconfirm sinergia-metadata-cleaner", "sudo pacman -Rns --noconfirm sinergia-metadata-cleaner", "Sistema", "Sinergia Repo"),
             ("❤️ Sinergia Presión", "Registro y seguimiento de presión arterial en PyQt6", "sinergia-presion", "sudo pacman -S --noconfirm sinergia-presion", "sudo pacman -Rns --noconfirm sinergia-presion", "Oficina", "Sinergia Repo"),
             ("📻 Sinergia Radio M3U", "Reproductor de radios en línea con listas M3U", "sinergia-radio-m3u", "sudo pacman -S --noconfirm sinergia-radio-m3u", "sudo pacman -Rns --noconfirm sinergia-radio-m3u", "Multimedia", "Sinergia Repo"),
             ("🍲 Sinergia Recetas", "Gestor y organizador de recetas de cocina en PyQt6", "sinergia-recetas", "sudo pacman -S --noconfirm sinergia-recetas", "sudo pacman -Rns --noconfirm sinergia-recetas", "Oficina", "Sinergia Repo"),
+            ("💾 Sinergia USB Format", "Formateador gráfico seguro para pendrives y SD (FAT32, exFAT, NTFS, ext4)", "sinergia-usb-format", "sudo pacman -S --noconfirm sinergia-usb-format", "sudo pacman -Rns --noconfirm sinergia-usb-format", "Sistema", "Sinergia Repo"),
             ("🗜️ Sinergia Video Compressor", "Compresor gráfico de video para reducir tamaño de archivos", "sinergia-video-compressor", "sudo pacman -S --noconfirm sinergia-video-compressor", "sudo pacman -Rns --noconfirm sinergia-video-compressor", "Multimedia", "Sinergia Repo"),
             ("📥 Sinergia YT-DLP", "Interfaz gráfica en PyQt6 para yt-dlp", "sinergia-ytdlp-gui", "sudo pacman -S --noconfirm sinergia-ytdlp-gui", "sudo pacman -Rns --noconfirm sinergia-ytdlp-gui", "Multimedia", "Sinergia Repo"),
             ("⚡ Sinergia ZRAM Manager", "Configurador gráfico de memoria comprimida ZRAM", "sinergia-zram-manager", "sudo pacman -S --noconfirm sinergia-zram-manager", "sudo pacman -Rns --noconfirm sinergia-zram-manager", "Sistema", "Sinergia Repo"),
@@ -829,3 +833,10 @@ if __name__ == "__main__":
     window = SinergiaStore()
     window.show()
     sys.exit(app.exec())
+```[cite: 3]
+
+### Validación rápida antes de compilar
+```bash
+python3 -m py_compile main.py
+grep -n "sinergia-kernel-manager\|sinergia-usb-format" main.py
+```[cite: 3]
